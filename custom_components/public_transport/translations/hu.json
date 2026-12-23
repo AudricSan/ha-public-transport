@@ -3,13 +3,13 @@
     "step": {
       "user": {
         "title": "Válasszon hálózatot",
-        "description": "Válassza ki a megállója közlekedési hálózatát. A STAR kulcs nélkül működik. Az Île-de-France Mobilités (PRIM-kulcs), a TCL (data.grandlyon.com-fiók, login:password formában megadva) és a CTS (open data token) ingyenes kulcsot igényel. A GTFS-RT minden más hálózatot lefed, amely valós idejű adatokat tesz közzé a transport.data.gouv.fr oldalon.",
+        "description": "Válassza ki a megállója közlekedési hálózatát. A STAR kulcs nélkül működik. Az Île-de-France Mobilités (PRIM-kulcs), a TCL (data.grandlyon.com-fiók, login:password formában megadva) és a CTS (open data token) ingyenes kulcsot igényel. A GTFS-RT minden más hálózatot lefed, amely valós idejű adatokat tesz közzé a transport.data.gouv.fr oldalon. Az ODPT Japán vonatait és metróit fedi le: a Toei kulcs nélkül működik, a többi üzemeltető ingyenes ODPT-kulcsot igényel. A GTFS-JP japán kisvasutakat és villamosokat fed le, és nem kér kulcsot. A Seibu (Japán) nem tesz közzé nyílt adatokat: helyette a hivatalos menetrendi oldalait olvassa a rendszer, és nincs szükség kulcsra. A JR East, az Osaka Metro és a kóbei metró (Japán) ugyanígy működik, kulcs nélkül. A Subway open data Fukuoka és Nagoya metróját fedi le a két város nyílt menetrendjei alapján, és nem kér kulcsot.",
         "data": {
           "provider": "Hálózat",
           "api_key": "API-kulcs (nem kötelező)"
         },
         "data_description": {
-          "api_key": "Kötelező az Île-de-France Mobilités, a TCL és a CTS esetén; a STAR-nál nem kötelező, ott csak a napi kvótát emeli."
+          "api_key": "Kötelező az Île-de-France Mobilités, a TCL és a CTS esetén, valamint a Toei kivételével az ODPT üzemeltetőinél; a STAR-nál nem kötelező, ott csak a napi kvótát emeli; a GTFS-JP nem használja. A Subway open data nem használja."
         }
       },
       "kind": {
@@ -32,6 +32,13 @@
         "description": "A(z) „{query}” keresésnek megfelelő hálózatok. A hálózat menetrendje naponta egyszer letöltődik, és a Home Assistant tárolja.",
         "data": {
           "network": "Hálózat"
+        }
+      },
+      "operator": {
+        "title": "Üzemeltető kiválasztása",
+        "description": "A Toei kivételével az ODPT üzemeltetői az első lépésben megadott ingyenes ODPT-kulcsot kérik; a Toei és a GTFS-JP hálózatai nélküle is működnek. A fukuokai és a nagojai metró (Subway open data) kulcs nélkül működik: a menetrendjük a két város nyílt adata (CC BY). Az üzemeltető menetrendje naponta egyszer letöltődik, és a Home Assistant tárolja. A Seibu nem tesz közzé nyílt adatokat: az Ön Home Assistant rendszere a hivatalos seibu.ekitan.com webhelyről olvassa a menetrendi oldalait, egyszerre egy oldalt, a háztartás magáncélú használatára. Csak a tervezett időpontok jelennek meg, késések nélkül. Ez az integráció nem áll kapcsolatban a Seibuval. Ugyanez igaz a JR East (timetables.jreast.co.jp), az Osaka Metro (kensaku.osakametro.co.jp) és a kóbei metró (kotsu.city.kobe.lg.jp) esetében: csak a tervezett időpontok, oldalanként olvasva; az integráció egyikükkel sem áll kapcsolatban.",
+        "data": {
+          "network": "Üzemeltető"
         }
       },
       "search": {
@@ -61,10 +68,54 @@
         "data": {
           "mobility": "Állomások"
         }
+      },
+      "scope": {
+        "title": "Mit kövessen?",
+        "description": "Kövesse egy állomás indulásait, vagy egy utat egyik állomásról a másikra az átszállásaival, vállalatok között is.",
+        "menu_options": {
+          "station": "Indulások egy állomáson",
+          "journey": "Utazás két állomás között"
+        }
+      },
+      "journey": {
+        "title": "Az utazás vállalatai",
+        "description": "Válassza ki azokat a vállalatokat, amelyek vonatait az utazás igénybe veheti, a köztük lévő átszállásokkal együtt. Menetrendjüket naponta egyszer tölti le a rendszer, és a Home Assistant tárolja. A (API key) jelölésű ODPT-üzemeltetők az első lépésben megadott ingyenes ODPT-kulcsot kérik; a GTFS-JP hálózatai nem kérnek kulcsot. A fukuokai és a nagojai metró (Subway open data) kulcs nélkül működik: a menetrendjük a két város nyílt adata (CC BY). A Seibu nem tesz közzé nyílt adatokat: az Ön Home Assistant rendszere a hivatalos seibu.ekitan.com webhelyről olvassa a menetrendi oldalait, egyszerre egy oldalt, a háztartás magáncélú használatára. Csak a tervezett időpontok jelennek meg, késések nélkül. Ez az integráció nem áll kapcsolatban a Seibuval. Ugyanez igaz a JR East (timetables.jreast.co.jp), az Osaka Metro (kensaku.osakametro.co.jp) és a kóbei metró (kotsu.city.kobe.lg.jp) esetében: csak a tervezett időpontok, oldalanként olvasva; az integráció egyikükkel sem áll kapcsolatban.",
+        "data": {
+          "companies": "Vállalatok"
+        }
+      },
+      "origin_search": {
+        "title": "Honnan?",
+        "description": "Írja be az induló állomás nevének egy részét.",
+        "data": {
+          "query": "Állomás neve"
+        }
+      },
+      "origin": {
+        "title": "Válassza ki az induló állomást",
+        "description": "Az azonos nevű, egymáshoz közeli megállók egy állomásnak számítanak. Minden választás megnevezi a kiszolgáló vállalatokat és vonalakat.",
+        "data": {
+          "station": "Állomás"
+        }
+      },
+      "destination_search": {
+        "title": "Hová?",
+        "description": "Írja be az érkező állomás nevének egy részét {origin} felől.",
+        "data": {
+          "query": "Állomás neve"
+        }
+      },
+      "destination": {
+        "title": "Válassza ki az érkező állomást",
+        "description": "Utazás innen: {origin}. Az azonos nevű, egymáshoz közeli megállók egy állomásnak számítanak.",
+        "data": {
+          "station": "Állomás"
+        }
       }
     },
     "progress": {
-      "download": "{network} menetrendjének letöltése és beolvasása. Nagy hálózatnál ez egy percig is tarthat."
+      "download": "{network} menetrendjének letöltése és beolvasása. Nagy hálózatnál ez egy percig is tarthat.",
+      "pages": "A(z) {network} menetrendi oldalainak beolvasása a hivatalos webhelyről, egyszerre egy oldal. Ez néhány percig is eltarthat."
     },
     "error": {
       "invalid_auth": "Az API-kulcsot elutasították.",
@@ -73,14 +124,18 @@
       "no_line_selected": "Válasszon legalább egy vonalat.",
       "api_key_required": "Ehhez a hálózathoz API-kulcs szükséges.",
       "no_network_found": "Egyetlen valós idejű adatokkal rendelkező hálózat sem felel meg ennek a névnek.",
-      "no_station_selected": "Válasszon legalább egy állomást."
+      "no_station_selected": "Válasszon legalább egy állomást.",
+      "no_company_selected": "Válasszon legalább egy vállalatot.",
+      "same_station": "Az érkező állomásnak különböznie kell az induló állomástól.",
+      "no_journey": "Egy napon belül nem található utazás e két állomás között ezekkel a vállalatokkal. Válasszon más állomásokat vagy vállalatokat."
     },
     "abort": {
       "already_configured": "Ezt a megállót már követi.",
       "no_line": "A hálózat nem ad meg vonalat ehhez a megállóhoz.",
       "cannot_connect": "A hálózat adatai nem érhetők el. Próbálja újra később.",
       "no_station": "A hálózat nem tesz közzé bringaállomást vagy P+R parkolót.",
-      "mobility_configured": "A hálózat állomásait már követi: adja hozzá vagy távolítsa el őket a bejegyzés beállításaiban."
+      "mobility_configured": "A hálózat állomásait már követi: adja hozzá vagy távolítsa el őket a bejegyzés beállításaiban.",
+      "journey_configured": "Ezt az utat már követi ezekkel a vállalatokkal. A visszaút külön utazás."
     }
   },
   "options": {
@@ -92,13 +147,15 @@
           "scan_interval": "Frissítési időköz",
           "max_departures": "Megőrzött indulások",
           "api_key": "API-kulcs (nem kötelező)",
-          "mobility": "Kerékpárállomások és P+R parkolók"
+          "mobility": "Kerékpárállomások és P+R parkolók",
+          "alert_sources": "Riasztási források"
         },
         "data_description": {
           "scan_interval": "A hálózat összes megállója egyetlen kéréssel frissül, a megállói közül a legrövidebb időközzel.",
           "max_departures": "A közelgő indulások száma a megálló érzékelőjének attribútumaiban, a kártya ezeket mutatja.",
           "api_key": "Hagyja üresen a nyílt adatos API kulcs nélküli használatához (a kiürített mező törli a kulcsot).",
-          "mobility": "A megállóval együtt követve: kerékpárok és szabad dokkolók, szabad helyek. A legközelebbiek elöl; mindegyik saját érzékelőt kap és megjelenik a kártyán."
+          "mobility": "A megállóval együtt követve: kerékpárok és szabad dokkolók, szabad helyek. A legközelebbiek elöl; mindegyik saját érzékelőt kap és megjelenik a kártyán.",
+          "alert_sources": "Honnan jönnek ennek a megállónak a riasztásai. A hálózat: maga a hálózat riasztásai (alapértelmezett). Ha semmit sem választ, nincs riasztás. Minden más forrás ezután a saját beállításait kéri."
         },
         "sections": {
           "pause": {
@@ -136,12 +193,102 @@
             }
           }
         }
+      },
+      "journey": {
+        "title": "Az utazás beállításai",
+        "data": {
+          "scan_interval": "Frissítési időköz",
+          "max_departures": "Megőrzött utazások",
+          "api_key": "API-kulcs (nem kötelező)",
+          "alert_sources": "Riasztási források"
+        },
+        "data_description": {
+          "scan_interval": "Minden frissítés lekéri a hálózatok valós idejű adatait, és újra keresi az utazásokat.",
+          "max_departures": "A következő utazások száma az érzékelő attribútumaiban.",
+          "api_key": "Hagyja üresen a nyílt adatos API kulcs nélküli használatához (a kiürített mező törli a kulcsot).",
+          "alert_sources": "Honnan jönnek ennek az útnak a riasztásai. A hálózat: a bejárt hálózatok riasztásai (alapértelmezett). Ha semmit sem választ, nincs riasztás. Minden más forrás ezután a saját beállításait kéri."
+        },
+        "sections": {
+          "pause": {
+            "name": "Frissítések szüneteltetése (opcionális)",
+            "data": {
+              "days": "Teljes napok",
+              "start": "Napi szünet kezdete",
+              "end": "Napi szünet vége",
+              "first": "Első nap",
+              "last": "Utolsó nap"
+            }
+          }
+        }
+      },
+      "alert_ekispert": {
+        "title": "Ekispert-riasztások",
+        "description": "Az Ekispert (駅すぱあと) forgalmi tájékoztatása fizetős kulcsot igényel: a riasztási funkció nem tartozik az ingyenesek közé, és az ingyenes feltételek a használatot weboldalra vagy hasonlóra korlátozzák. Egyetlen kérés kiszolgálja az azonos kulcsot használó összes bejegyzést, és mindegyik beleszámít a keretébe. Megadott kulcs esetén kilistázzuk a szolgáltatás vonalait (egy kérés). A riasztás hiánya nem jelenti, hogy a vonatok pontosan járnak: a tájékoztatás a Tokió környéki JR-vonalakon 15 perc késéstől, máshol 30 perctől érkezik.",
+        "data": {
+          "ekispert_key": "Ekispert-kulcs",
+          "ekispert_lines": "Figyelendő vonalak"
+        },
+        "data_description": {
+          "ekispert_key": "Soha nem kerül naplóba vagy diagnosztikába.",
+          "ekispert_lines": "Válasszon a listából, vagy írjon be vonalkódokat."
+        }
+      },
+      "alert_navitime": {
+        "title": "NAVITIME-riasztások",
+        "description": "A NAVITIME forgalmi tájékoztatását árajánlat alapján árulják (közvetlen szerződés, nem a RapidAPI-n). Az aláírása nincs közzétéve: csak az IP-címre korlátozott, aláírás nélküli hozzáférés használható, ezért kulcsot nem kér. Adja meg a szerződés gazdagépét és ügyfélazonosítóját, valamint a figyelendő vonalak hivatkozásait.",
+        "data": {
+          "navitime_host": "Gazdagép",
+          "navitime_cid": "Ügyfélazonosító",
+          "navitime_links": "Vonalhivatkozások"
+        },
+        "data_description": {
+          "navitime_host": "Csak egy gazdagépnév, séma és útvonal nélkül."
+        }
+      },
+      "alert_phone": {
+        "title": "Riasztások a telefon értesítéseiből",
+        "description": "Beolvassa a Home Assistant Android-alkalmazásának „Last notification” érzékelőjét (csak Android). Csak az itt kiválasztott alkalmazásokat olvassa: más alkalmazás értesítését figyelmen kívül hagyja, és soha nem őrzi meg vagy naplózza. A riasztás a kiválasztott ideig tart, vagy 平常運転, 運転再開 vagy 平常 esetén megszűnik.",
+        "data": {
+          "phone_entity": "„Last notification” érzékelő",
+          "phone_apps": "Alkalmazások (csomagnevek)",
+          "phone_words": "Szavak vonalanként",
+          "phone_duration": "A riasztás időtartama (perc)"
+        },
+        "data_description": {
+          "phone_apps": "Minden alkalmazás csomagja, mint az érzékelő package attribútumában.",
+          "phone_words": "Soronként egy szabály: Név = szó, szó. A riasztás akkor lép fel, ha egy kiválasztott alkalmazás értesítése tartalmazza valamelyik szót; a követett vonal nevével azonos név ahhoz a vonalhoz rendeli."
+        }
+      },
+      "alert_schedule": {
+        "title": "Mikor kérdezzük le a forrásokat",
+        "description": "A kulcsot igénylő forrásokat minden intervallumban lekérdezzük (legalább 5 perc, alapértelmezés szerint 30), egyszer az azonos kulcsot használó összes bejegyzésre: minden hívás beleszámít egy keretbe, vagy fizetős. Szünet alatt semmi nem megy ki. Útnál a figyelés a kért napokra és órákra korlátozza a kéréseket (az órák átnyúlhatnak éjfélen): azon kívül nem kérdez semmit, és nyitáskor egy ellenőrzés történik. A telefon értesítései maguktól érkeznek.",
+        "data": {
+          "alert_interval": "Percek a kérések között"
+        },
+        "sections": {
+          "watch": {
+            "name": "A szokásos út figyelése (nem kötelező)",
+            "data": {
+              "enabled": "Figyelés",
+              "days": "Napok",
+              "start": "Kezdete",
+              "end": "Vége"
+            }
+          }
+        }
       }
     },
     "error": {
       "no_line_selected": "Válasszon legalább egy vonalat.",
       "no_station_selected": "Válasszon legalább egy állomást.",
-      "invalid_pause": "Ellenőrizze minden időszak kezdetét és végét."
+      "invalid_pause": "Ellenőrizze minden időszak kezdetét és végét.",
+      "ekispert_key_required": "Adja meg az Ekispert-kulcsot.",
+      "ekispert_lines_required": "Válasszon legalább egy vonalat.",
+      "ekispert_forbidden": "Az Ekispert elutasította a kulcsot (HTTP 403): a kulcs hibás, vagy a riasztási funkció nem része a szerződésének. Fizetős kulcs kell.",
+      "ekispert_unavailable": "Az Ekispert most nem érhető el; a vonalkódok még beírhatók.",
+      "navitime_invalid": "Ellenőrizze a gazdagépet (csak név), az ügyfélazonosítót és a vonalhivatkozásokat.",
+      "phone_invalid": "Válassza ki az érzékelőt, legalább egy alkalmazást és legalább egy szabályt.",
+      "invalid_watch": "Ellenőrizze a figyelési órák mindkét végét."
     }
   },
   "device": {
@@ -162,6 +309,12 @@
       },
       "park_ride": {
         "name": "Szabad helyek: {name}"
+      },
+      "next_journey": {
+        "name": "Következő utazás"
+      },
+      "journey_arrival": {
+        "name": "Érkezés"
       }
     },
     "binary_sensor": {
@@ -200,6 +353,14 @@
         "5": "péntek",
         "6": "szombat",
         "7": "vasárnap"
+      }
+    },
+    "alert_sources": {
+      "options": {
+        "network": "Maga a hálózat riasztásai",
+        "ekispert": "Ekispert (fizetős kulcs)",
+        "navitime": "NAVITIME (közvetlen szerződés)",
+        "phone": "A telefon értesítései (Android)"
       }
     }
   }

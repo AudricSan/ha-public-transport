@@ -3,13 +3,13 @@
     "step": {
       "user": {
         "title": "Izvēlieties tīklu",
-        "description": "Izvēlieties savas pieturas transporta tīklu. STAR darbojas bez atslēgas. Île-de-France Mobilités (PRIM atslēga), TCL (data.grandlyon.com konts, ievadīts kā login:password) un CTS (atvērto datu marķieris) prasa bezmaksas atslēgu. GTFS-RT aptver visus citus tīklus, kas publicē reāllaika datus vietnē transport.data.gouv.fr.",
+        "description": "Izvēlieties savas pieturas transporta tīklu. STAR darbojas bez atslēgas. Île-de-France Mobilités (PRIM atslēga), TCL (data.grandlyon.com konts, ievadīts kā login:password) un CTS (atvērto datu marķieris) prasa bezmaksas atslēgu. GTFS-RT aptver visus citus tīklus, kas publicē reāllaika datus vietnē transport.data.gouv.fr. ODPT aptver vilcienus un metro Japānā: Toei darbojas bez atslēgas, pārējie operatori prasa bezmaksas ODPT atslēgu. GTFS-JP aptver mazos vilcienus un tramvajus Japānā un neprasa atslēgu. Seibu (Japāna) nav atvērto datu: tā vietā tiek lasītas tās oficiālās grafiku lapas, un atslēga nav vajadzīga. JR East, Osaka Metro un Kobes metro (Japāna) darbojas tāpat, bez atslēgas. Subway open data aptver metro Fukuokā un Nagojā, izmantojot abu pilsētu atklātos sarakstus, un neprasa atslēgu.",
         "data": {
           "provider": "Tīkls",
           "api_key": "API atslēga (neobligāta)"
         },
         "data_description": {
-          "api_key": "Obligāta Île-de-France Mobilités, TCL un CTS; neobligāta STAR, kur tā tikai palielina dienas kvotu."
+          "api_key": "Obligāta Île-de-France Mobilités, TCL un CTS, kā arī ODPT operatoriem, izņemot Toei; neobligāta STAR, kur tā tikai palielina dienas kvotu; GTFS-JP to neizmanto. Subway open data to neizmanto."
         }
       },
       "kind": {
@@ -32,6 +32,13 @@
         "description": "Tīkli, kas atbilst “{query}”. Tīkla saraksts tiek lejupielādēts reizi dienā un glabāts Home Assistant.",
         "data": {
           "network": "Tīkls"
+        }
+      },
+      "operator": {
+        "title": "Izvēlieties operatoru",
+        "description": "ODPT operatori, izņemot Toei, prasa bezmaksas ODPT atslēgu, kas ievadīta pirmajā solī; Toei un GTFS-JP tīkli darbojas bez tās. Fukuokas un Nagojas metro (Subway open data) darbojas bez atslēgas: to saraksti ir abu pilsētu atklātie dati (CC BY). Operatora saraksts tiek lejupielādēts reizi dienā un glabāts Home Assistant. Seibu nav atvērto datu: jūsu Home Assistant nolasa tās grafiku lapas no oficiālās vietnes seibu.ekitan.com, vienu lapu pēc otras, jūsu mājsaimniecības privātai lietošanai. Tiek rādīti tikai plānotie laiki, bez kavējumiem. Šī integrācija nav saistīta ar Seibu. Tas pats attiecas uz JR East (timetables.jreast.co.jp), Osaka Metro (kensaku.osakametro.co.jp) un Kobes metro (kotsu.city.kobe.lg.jp): tikai plānotie laiki, lasīti lapu pēc lapas; šī integrācija nav saistīta ne ar vienu no tiem.",
+        "data": {
+          "network": "Operators"
         }
       },
       "search": {
@@ -61,10 +68,54 @@
         "data": {
           "mobility": "Stacijas"
         }
+      },
+      "scope": {
+        "title": "Ko sekot?",
+        "description": "Sekojiet atiešanai no vienas stacijas vai braucienam no vienas stacijas uz citu ar pārsēšanās reizēm, arī starp uzņēmumiem.",
+        "menu_options": {
+          "station": "Atiešana no stacijas",
+          "journey": "Brauciens starp divām stacijām"
+        }
+      },
+      "journey": {
+        "title": "Brauciena uzņēmumi",
+        "description": "Izvēlieties uzņēmumus, kuru vilcienus brauciens var izmantot, ieskaitot pārsēšanos starp tiem. To grafiki tiek lejupielādēti reizi dienā un glabāti Home Assistant. ODPT operatori ar atzīmi (API key) prasa bezmaksas ODPT atslēgu, kas ievadīta pirmajā solī; GTFS-JP tīkli neprasa nevienu. Fukuokas un Nagojas metro (Subway open data) darbojas bez atslēgas: to saraksti ir abu pilsētu atklātie dati (CC BY). Seibu nav atvērto datu: jūsu Home Assistant nolasa tās grafiku lapas no oficiālās vietnes seibu.ekitan.com, vienu lapu pēc otras, jūsu mājsaimniecības privātai lietošanai. Tiek rādīti tikai plānotie laiki, bez kavējumiem. Šī integrācija nav saistīta ar Seibu. Tas pats attiecas uz JR East (timetables.jreast.co.jp), Osaka Metro (kensaku.osakametro.co.jp) un Kobes metro (kotsu.city.kobe.lg.jp): tikai plānotie laiki, lasīti lapu pēc lapas; šī integrācija nav saistīta ne ar vienu no tiem.",
+        "data": {
+          "companies": "Uzņēmumi"
+        }
+      },
+      "origin_search": {
+        "title": "No kurienes?",
+        "description": "Ierakstiet daļu no izbraukšanas stacijas nosaukuma.",
+        "data": {
+          "query": "Stacijas nosaukums"
+        }
+      },
+      "origin": {
+        "title": "Izvēlieties izbraukšanas staciju",
+        "description": "Pieturas ar vienādu nosaukumu, kas atrodas tuvu viena otrai, veido vienu staciju. Katra izvēle norāda uzņēmumus un līnijas, kas to apkalpo.",
+        "data": {
+          "station": "Stacija"
+        }
+      },
+      "destination_search": {
+        "title": "Uz kurieni?",
+        "description": "Ierakstiet daļu no galastacijas nosaukuma, braucot no {origin}.",
+        "data": {
+          "query": "Stacijas nosaukums"
+        }
+      },
+      "destination": {
+        "title": "Izvēlieties galastaciju",
+        "description": "Brauciens no {origin}. Pieturas ar vienādu nosaukumu, kas atrodas tuvu viena otrai, veido vienu staciju.",
+        "data": {
+          "station": "Stacija"
+        }
       }
     },
     "progress": {
-      "download": "Lejupielādē un nolasa {network} sarakstu. Lielam tīklam tas var aizņemt minūti."
+      "download": "Lejupielādē un nolasa {network} sarakstu. Lielam tīklam tas var aizņemt minūti.",
+      "pages": "Tiek nolasītas {network} grafiku lapas no oficiālās vietnes, viena pēc otras. Tas var aizņemt dažas minūtes."
     },
     "error": {
       "invalid_auth": "API atslēga tika noraidīta.",
@@ -73,14 +124,18 @@
       "no_line_selected": "Izvēlieties vismaz vienu maršrutu.",
       "api_key_required": "Šim tīklam nepieciešama API atslēga.",
       "no_network_found": "Neviens tīkls ar reāllaika datiem neatbilst šim nosaukumam.",
-      "no_station_selected": "Izvēlieties vismaz vienu staciju."
+      "no_station_selected": "Izvēlieties vismaz vienu staciju.",
+      "no_company_selected": "Izvēlieties vismaz vienu uzņēmumu.",
+      "same_station": "Galastacijai jāatšķiras no izbraukšanas stacijas.",
+      "no_journey": "Starp šīm stacijām ar šiem uzņēmumiem diennakts laikā braucienu neatrada. Izvēlieties citas stacijas vai uzņēmumus."
     },
     "abort": {
       "already_configured": "Šai pieturai jau seko.",
       "no_line": "Tīkls šai pieturai nenorāda nevienu maršrutu.",
       "cannot_connect": "Tīkla dati nav pieejami. Mēģiniet vēlāk.",
       "no_station": "Tīkls nepublicē nevienu velostaciju vai P+R stāvvietu.",
-      "mobility_configured": "Šī tīkla stacijām jau seko: pievienojiet vai noņemiet tās šī ieraksta opcijās."
+      "mobility_configured": "Šī tīkla stacijām jau seko: pievienojiet vai noņemiet tās šī ieraksta opcijās.",
+      "journey_configured": "Šis brauciens jau tiek sekots ar šiem uzņēmumiem. Atpakaļbrauciens ir atsevišķs brauciens."
     }
   },
   "options": {
@@ -92,13 +147,15 @@
           "scan_interval": "Atjaunināšanas intervāls",
           "max_departures": "Saglabātie atiešanas laiki",
           "api_key": "API atslēga (neobligāta)",
-          "mobility": "Velosipēdu stacijas un P+R stāvvietas"
+          "mobility": "Velosipēdu stacijas un P+R stāvvietas",
+          "alert_sources": "Brīdinājumu avoti"
         },
         "data_description": {
           "scan_interval": "Visas tīkla pieturas tiek atjauninātas ar vienu pieprasījumu, ar īsāko tā pieturu intervālu.",
           "max_departures": "Tuvāko atiešanas laiku skaits pieturas sensora atribūtos, ko rāda kartīte.",
           "api_key": "Atstājiet tukšu, lai izmantotu atvērto datu API bez atslēgas (iztukšots lauks noņem atslēgu).",
-          "mobility": "Sekotas kopā ar pieturu: velosipēdi un brīvās vietas, brīvās stāvvietas. Vistuvākās vispirms; katrai ir sensors, un tā redzama kartītē."
+          "mobility": "Sekotas kopā ar pieturu: velosipēdi un brīvās vietas, brīvās stāvvietas. Vistuvākās vispirms; katrai ir sensors, un tā redzama kartītē.",
+          "alert_sources": "No kurienes nāk šīs pieturas brīdinājumi. Tīkls: paša tīkla brīdinājumi (noklusējums). Ja nekas netiek izvēlēts, brīdinājumu nav. Katrs cits avots pēc tam prasa savus iestatījumus."
         },
         "sections": {
           "pause": {
@@ -136,12 +193,102 @@
             }
           }
         }
+      },
+      "journey": {
+        "title": "Brauciena opcijas",
+        "data": {
+          "scan_interval": "Atjaunināšanas intervāls",
+          "max_departures": "Saglabātie braucieni",
+          "api_key": "API atslēga (neobligāta)",
+          "alert_sources": "Brīdinājumu avoti"
+        },
+        "data_description": {
+          "scan_interval": "Katrā atjaunināšanā tiek iegūti tīklu reāllaika dati un braucieni tiek meklēti no jauna.",
+          "max_departures": "Tuvāko braucienu skaits sensora atribūtos.",
+          "api_key": "Atstājiet tukšu, lai izmantotu atvērto datu API bez atslēgas (iztukšots lauks noņem atslēgu).",
+          "alert_sources": "No kurienes nāk šī brauciena brīdinājumi. Tīkls: tīklu, pa kuriem tas brauc, brīdinājumi (noklusējums). Ja nekas netiek izvēlēts, brīdinājumu nav. Katrs cits avots pēc tam prasa savus iestatījumus."
+        },
+        "sections": {
+          "pause": {
+            "name": "Apturēt atjaunināšanu (neobligāti)",
+            "data": {
+              "days": "Pilnas dienas",
+              "start": "Ikdienas pauzes sākums",
+              "end": "Ikdienas pauzes beigas",
+              "first": "No (ieskaitot)",
+              "last": "Līdz (ieskaitot)"
+            }
+          }
+        }
+      },
+      "alert_ekispert": {
+        "title": "Ekispert brīdinājumi",
+        "description": "Ekispert (駅すぱあと) satiksmes informācijai nepieciešama maksas atslēga: brīdinājumu funkcija nav starp bezmaksas funkcijām, un bezmaksas noteikumi ierobežo lietojumu ar tīmekļa vietni vai līdzīgu. Viens pieprasījums apkalpo visus ierakstus ar to pašu atslēgu, un katrs tiek ieskaitīts jūsu kvotā. Ievadot atslēgu, tiek uzskaitītas pakalpojuma līnijas (viens pieprasījums). Saņemta brīdinājuma trūkums nenozīmē, ka vilcieni kursē laikā: informācija tiek pārraidīta no 15 minūšu kavējuma JR līnijām ap Tokiju, citur no 30 minūtēm.",
+        "data": {
+          "ekispert_key": "Ekispert atslēga",
+          "ekispert_lines": "Novērojamās līnijas"
+        },
+        "data_description": {
+          "ekispert_key": "Nekad netiek rakstīta žurnālos vai diagnostikā.",
+          "ekispert_lines": "Izvēlieties no saraksta vai ievadiet līniju kodus."
+        }
+      },
+      "alert_navitime": {
+        "title": "NAVITIME brīdinājumi",
+        "description": "NAVITIME satiksmes informācija tiek pārdota pēc pieprasījuma (tiešs līgums, ne RapidAPI). Tās paraksts nav publicēts: var izmantot tikai piekļuvi, kas ierobežota pēc IP adreses, bez paraksta, tāpēc atslēga netiek prasīta. Norādiet sava līguma saimniekdatoru un klienta ID, kā arī novērojamo līniju saites.",
+        "data": {
+          "navitime_host": "Saimniekdators",
+          "navitime_cid": "Klienta ID",
+          "navitime_links": "Līniju saites"
+        },
+        "data_description": {
+          "navitime_host": "Tikai saimniekdatora nosaukums, bez shēmas un ceļa."
+        }
+      },
+      "alert_phone": {
+        "title": "Brīdinājumi no tālruņa paziņojumiem",
+        "description": "Nolasa Home Assistant Android lietotnes sensoru “Last notification” (tikai Android). Tiek lasītas tikai šeit izvēlētās lietotnes: citas lietotnes paziņojums tiek ignorēts un nekad netiek glabāts vai reģistrēts. Brīdinājums ilgst izvēlēto laiku vai beidzas pie 平常運転, 運転再開 vai 平常.",
+        "data": {
+          "phone_entity": "Sensors “Last notification”",
+          "phone_apps": "Lietotnes (pakotņu nosaukumi)",
+          "phone_words": "Vārdi katrai līnijai",
+          "phone_duration": "Brīdinājuma ilgums (minūtes)"
+        },
+        "data_description": {
+          "phone_apps": "Katras lietotnes pakotne, kā sensora atribūtā package.",
+          "phone_words": "Viens noteikums rindā: Nosaukums = vārds, vārds. Brīdinājums tiek izsaukts, kad izvēlētas lietotnes paziņojums satur vienu no vārdiem; nosaukums, kas vienāds ar sekotas līnijas nosaukumu, to piesaista šai līnijai."
+        }
+      },
+      "alert_schedule": {
+        "title": "Kad vaicāt avotiem",
+        "description": "Avoti, kam vajadzīga atslēga, tiek vaicāti katrā intervālā (vismaz 5 minūtes, noklusējums 30), vienu reizi visiem ierakstiem ar to pašu atslēgu: katrs izsaukums tiek skaitīts kvotā vai ir par maksu. Pauzes laikā nekas netiek sūtīts. Braucienam novērošana ierobežo pieprasījumus ar izvēlētajām dienām un stundām (stundas var šķērsot pusnakti): ārpus tām nekas netiek vaicāts, un atverot tiek veikta viena pārbaude. Tālruņa paziņojumi pienāk paši.",
+        "data": {
+          "alert_interval": "Minūtes starp pieprasījumiem"
+        },
+        "sections": {
+          "watch": {
+            "name": "Novērot ierasto braucienu (neobligāti)",
+            "data": {
+              "enabled": "Novērot",
+              "days": "Dienas",
+              "start": "Sākums",
+              "end": "Beigas"
+            }
+          }
+        }
       }
     },
     "error": {
       "no_line_selected": "Izvēlieties vismaz vienu maršrutu.",
       "no_station_selected": "Izvēlieties vismaz vienu staciju.",
-      "invalid_pause": "Pārbaudiet katra intervāla sākumu un beigas."
+      "invalid_pause": "Pārbaudiet katra intervāla sākumu un beigas.",
+      "ekispert_key_required": "Ievadiet Ekispert atslēgu.",
+      "ekispert_lines_required": "Izvēlieties vismaz vienu līniju.",
+      "ekispert_forbidden": "Ekispert noraidīja atslēgu (HTTP 403): atslēga ir nepareiza vai brīdinājumu funkcija nav tās līguma daļa. Nepieciešama maksas atslēga.",
+      "ekispert_unavailable": "Ekispert pašlaik nav sasniedzams; līniju kodus joprojām var ievadīt.",
+      "navitime_invalid": "Pārbaudiet saimniekdatoru (tikai nosaukums), klienta ID un līniju saites.",
+      "phone_invalid": "Izvēlieties sensoru, vismaz vienu lietotni un vismaz vienu noteikumu.",
+      "invalid_watch": "Pārbaudiet abus novērošanas stundu galus."
     }
   },
   "device": {
@@ -162,6 +309,12 @@
       },
       "park_ride": {
         "name": "Brīvās vietas: {name}"
+      },
+      "next_journey": {
+        "name": "Nākamais brauciens"
+      },
+      "journey_arrival": {
+        "name": "Ierašanās"
       }
     },
     "binary_sensor": {
@@ -200,6 +353,14 @@
         "5": "Piektdiena",
         "6": "Sestdiena",
         "7": "Svētdiena"
+      }
+    },
+    "alert_sources": {
+      "options": {
+        "network": "Paša tīkla brīdinājumi",
+        "ekispert": "Ekispert (maksas atslēga)",
+        "navitime": "NAVITIME (tiešs līgums)",
+        "phone": "Tālruņa paziņojumi (Android)"
       }
     }
   }

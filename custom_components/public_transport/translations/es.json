@@ -3,13 +3,13 @@
     "step": {
       "user": {
         "title": "Elegir una red",
-        "description": "Elija la red de transporte de su parada. STAR funciona sin clave. Île-de-France Mobilités (clave PRIM), TCL (cuenta de data.grandlyon.com, escrita como login:password) y CTS (token de datos abiertos) necesitan una clave gratuita. GTFS-RT cubre todas las demás redes que publican datos en tiempo real en transport.data.gouv.fr.",
+        "description": "Elija la red de transporte de su parada. STAR funciona sin clave. Île-de-France Mobilités (clave PRIM), TCL (cuenta de data.grandlyon.com, escrita como login:password) y CTS (token de datos abiertos) necesitan una clave gratuita. GTFS-RT cubre todas las demás redes que publican datos en tiempo real en transport.data.gouv.fr. ODPT cubre los trenes y metros de Japón: Toei funciona sin clave, los demás operadores necesitan una clave ODPT gratuita. GTFS-JP cubre pequeños trenes y tranvías de Japón y no necesita clave. Seibu (Japón) no tiene datos abiertos: se leen en su lugar sus páginas oficiales de horarios y no necesita clave. JR East, Osaka Metro y el metro de Kōbe (Japón) funcionan igual, sin clave. Subway open data cubre los metros de Fukuoka y Nagoya a partir de los horarios abiertos de las dos ciudades y no necesita clave.",
         "data": {
           "provider": "Red",
           "api_key": "Clave de API (opcional)"
         },
         "data_description": {
-          "api_key": "Obligatoria para Île-de-France Mobilités, TCL y CTS; opcional para STAR, donde solo aumenta la cuota diaria."
+          "api_key": "Obligatoria para Île-de-France Mobilités, TCL y CTS, y para los operadores de ODPT distintos de Toei; opcional para STAR, donde solo aumenta la cuota diaria; GTFS-JP no la usa. Subway open data no la usa."
         }
       },
       "kind": {
@@ -32,6 +32,13 @@
         "description": "Redes que coinciden con «{query}». Los horarios de la red se descargan una vez al día y se guardan en Home Assistant.",
         "data": {
           "network": "Red"
+        }
+      },
+      "operator": {
+        "title": "Elegir el operador",
+        "description": "Los operadores de ODPT distintos de Toei necesitan la clave ODPT gratuita introducida en el primer paso; Toei y las redes de GTFS-JP funcionan sin ella. Los metros de Fukuoka y Nagoya (Subway open data) funcionan sin clave: sus horarios son los datos abiertos de las dos ciudades (CC BY). Los horarios del operador se descargan una vez al día y se guardan en Home Assistant. Seibu no tiene datos abiertos: su Home Assistant lee las páginas de horarios en el sitio web oficial seibu.ekitan.com, una página cada vez, para el uso privado de su hogar. Solo se muestran los horarios previstos, sin retrasos. Esta integración no está vinculada a Seibu. Lo mismo vale para JR East (timetables.jreast.co.jp), Osaka Metro (kensaku.osakametro.co.jp) y el metro de Kōbe (kotsu.city.kobe.lg.jp): solo horarios previstos, leídos página a página; esta integración no está vinculada a ninguna de ellas.",
+        "data": {
+          "network": "Operador"
         }
       },
       "search": {
@@ -61,10 +68,54 @@
         "data": {
           "mobility": "Estaciones"
         }
+      },
+      "scope": {
+        "title": "¿Qué seguir?",
+        "description": "Siga las salidas de una estación, o un trayecto de una estación a otra con sus transbordos, incluso entre compañías.",
+        "menu_options": {
+          "station": "Salidas en una estación",
+          "journey": "Un trayecto entre dos estaciones"
+        }
+      },
+      "journey": {
+        "title": "Compañías del trayecto",
+        "description": "Elija las compañías cuyos trenes puede tomar el trayecto, con los transbordos entre ellas. Sus horarios se descargan una vez al día y se guardan en Home Assistant. Los operadores de ODPT marcados (API key) necesitan la clave ODPT gratuita introducida en el primer paso; las redes de GTFS-JP no necesitan ninguna. Los metros de Fukuoka y Nagoya (Subway open data) funcionan sin clave: sus horarios son los datos abiertos de las dos ciudades (CC BY). Seibu no tiene datos abiertos: su Home Assistant lee las páginas de horarios en el sitio web oficial seibu.ekitan.com, una página cada vez, para el uso privado de su hogar. Solo se muestran los horarios previstos, sin retrasos. Esta integración no está vinculada a Seibu. Lo mismo vale para JR East (timetables.jreast.co.jp), Osaka Metro (kensaku.osakametro.co.jp) y el metro de Kōbe (kotsu.city.kobe.lg.jp): solo horarios previstos, leídos página a página; esta integración no está vinculada a ninguna de ellas.",
+        "data": {
+          "companies": "Compañías"
+        }
+      },
+      "origin_search": {
+        "title": "¿Desde dónde?",
+        "description": "Escriba parte del nombre de la estación de salida.",
+        "data": {
+          "query": "Nombre de la estación"
+        }
+      },
+      "origin": {
+        "title": "Elegir la estación de salida",
+        "description": "Las paradas del mismo nombre próximas entre sí forman una sola estación. Cada opción indica las compañías y las líneas que la sirven.",
+        "data": {
+          "station": "Estación"
+        }
+      },
+      "destination_search": {
+        "title": "¿Hasta dónde?",
+        "description": "Escriba parte del nombre de la estación de llegada desde {origin}.",
+        "data": {
+          "query": "Nombre de la estación"
+        }
+      },
+      "destination": {
+        "title": "Elegir la estación de llegada",
+        "description": "Trayecto desde {origin}. Las paradas del mismo nombre próximas entre sí forman una sola estación.",
+        "data": {
+          "station": "Estación"
+        }
       }
     },
     "progress": {
-      "download": "Descargando y leyendo los horarios de {network}. Puede tardar un minuto en una red grande."
+      "download": "Descargando y leyendo los horarios de {network}. Puede tardar un minuto en una red grande.",
+      "pages": "Leyendo las páginas de horarios de {network} en el sitio web oficial, una página cada vez. Puede tardar unos minutos."
     },
     "error": {
       "invalid_auth": "La clave de API fue rechazada.",
@@ -73,14 +124,18 @@
       "no_line_selected": "Elija al menos una línea.",
       "api_key_required": "Esta red necesita una clave de API.",
       "no_network_found": "Ninguna red con tiempo real coincide con este nombre.",
-      "no_station_selected": "Elija al menos una estación."
+      "no_station_selected": "Elija al menos una estación.",
+      "no_company_selected": "Elija al menos una compañía.",
+      "same_station": "La estación de llegada debe ser distinta de la de salida.",
+      "no_journey": "No se ha encontrado ningún trayecto entre estas estaciones en un día con estas compañías. Elija otras estaciones o compañías."
     },
     "abort": {
       "already_configured": "Esta parada ya se sigue.",
       "no_line": "La red no indica ninguna línea para esta parada.",
       "cannot_connect": "No se puede acceder a los datos de la red. Inténtelo más tarde.",
       "no_station": "La red no publica ninguna estación de bicicletas ni aparcamiento P+R.",
-      "mobility_configured": "Las estaciones de esta red ya se siguen: añádalas o quítelas en las opciones de esa entrada."
+      "mobility_configured": "Las estaciones de esta red ya se siguen: añádalas o quítelas en las opciones de esa entrada.",
+      "journey_configured": "Este trayecto ya se sigue con estas compañías. La vuelta es un trayecto aparte."
     }
   },
   "options": {
@@ -92,13 +147,15 @@
           "scan_interval": "Intervalo de actualización",
           "max_departures": "Salidas conservadas",
           "api_key": "Clave de API (opcional)",
-          "mobility": "Estaciones de bicis y aparcamientos disuasorios"
+          "mobility": "Estaciones de bicis y aparcamientos disuasorios",
+          "alert_sources": "Fuentes de alertas"
         },
         "data_description": {
           "scan_interval": "Todas las paradas de la red se actualizan en una sola petición, al intervalo más corto de sus paradas.",
           "max_departures": "Número de próximas salidas en los atributos del sensor de la parada, mostradas por la tarjeta.",
           "api_key": "Déjelo vacío para usar la API de datos abiertos sin clave (vaciar el campo elimina la clave).",
-          "mobility": "Seguidos con la parada: bicis y anclajes libres, plazas libres. Los más cercanos primero; cada uno tiene un sensor y aparece en la tarjeta."
+          "mobility": "Seguidos con la parada: bicis y anclajes libres, plazas libres. Los más cercanos primero; cada uno tiene un sensor y aparece en la tarjeta.",
+          "alert_sources": "De dónde vienen las alertas de esta parada. La red: las alertas de la propia red (por defecto). Sin marcar nada no hay alertas. Cada otra fuente pide después sus propios ajustes."
         },
         "sections": {
           "pause": {
@@ -136,12 +193,102 @@
             }
           }
         }
+      },
+      "journey": {
+        "title": "Opciones del trayecto",
+        "data": {
+          "scan_interval": "Intervalo de actualización",
+          "max_departures": "Trayectos conservados",
+          "api_key": "Clave de API (opcional)",
+          "alert_sources": "Fuentes de alertas"
+        },
+        "data_description": {
+          "scan_interval": "Cada actualización obtiene el tiempo real de las redes y vuelve a buscar los trayectos.",
+          "max_departures": "Número de próximos trayectos en los atributos del sensor.",
+          "api_key": "Déjelo vacío para usar la API de datos abiertos sin clave (vaciar el campo elimina la clave).",
+          "alert_sources": "De dónde vienen las alertas de este trayecto. La red: las alertas de las redes que recorre (por defecto). Sin marcar nada no hay alertas. Cada otra fuente pide después sus propios ajustes."
+        },
+        "sections": {
+          "pause": {
+            "name": "Pausar actualizaciones (opcional)",
+            "data": {
+              "days": "Días completos",
+              "start": "Inicio de la pausa diaria",
+              "end": "Fin de la pausa diaria",
+              "first": "Desde (incluido)",
+              "last": "Hasta (incluido)"
+            }
+          }
+        }
+      },
+      "alert_ekispert": {
+        "title": "Alertas de Ekispert",
+        "description": "La información de tráfico de Ekispert (駅すぱあと) requiere una clave de pago: la función de alertas no está entre las gratuitas, y las condiciones gratuitas limitan el uso a un sitio web o similar. Una sola petición sirve a todas las entradas que usan la misma clave, y cada una cuenta en su cuota. Con la clave escrita se enumeran las líneas del servicio (una petición). Que no se reciba ninguna alerta no significa que los trenes vayan a su hora: la información se difunde a partir de 15 minutos de retraso en las líneas JR de los alrededores de Tokio, 30 minutos en el resto.",
+        "data": {
+          "ekispert_key": "Clave de Ekispert",
+          "ekispert_lines": "Líneas a vigilar"
+        },
+        "data_description": {
+          "ekispert_key": "Nunca se escribe en los registros ni en los diagnósticos.",
+          "ekispert_lines": "Elija de la lista o escriba códigos de línea."
+        }
+      },
+      "alert_navitime": {
+        "title": "Alertas de NAVITIME",
+        "description": "La información de tráfico de NAVITIME se vende bajo presupuesto (contrato directo, no en RapidAPI). Su firma no está publicada: solo se puede usar un acceso limitado por dirección IP, sin firma, así que no se pide clave. Indique el host y el identificador de cliente de su contrato, y los enlaces de las líneas a vigilar.",
+        "data": {
+          "navitime_host": "Host",
+          "navitime_cid": "Identificador de cliente",
+          "navitime_links": "Enlaces de líneas"
+        },
+        "data_description": {
+          "navitime_host": "Solo un nombre de host, sin esquema ni ruta."
+        }
+      },
+      "alert_phone": {
+        "title": "Alertas por notificación del teléfono",
+        "description": "Lee el sensor «Last notification» de la aplicación Android de Home Assistant (solo Android). Solo se leen las aplicaciones elegidas aquí: la notificación de otra aplicación se ignora y nunca se guarda ni se registra. Una alerta dura el tiempo elegido, o termina con 平常運転, 運転再開 o 平常.",
+        "data": {
+          "phone_entity": "Sensor «Last notification»",
+          "phone_apps": "Aplicaciones (nombres de paquete)",
+          "phone_words": "Palabras por línea",
+          "phone_duration": "Duración de la alerta (minutos)"
+        },
+        "data_description": {
+          "phone_apps": "El paquete de cada aplicación, como en el atributo package del sensor.",
+          "phone_words": "Una regla por línea: Nombre = palabra, palabra. La alerta se emite cuando la notificación de una aplicación elegida contiene una de las palabras; un nombre igual al de una línea seguida la asocia a esa línea."
+        }
+      },
+      "alert_schedule": {
+        "title": "Cuándo consultar las fuentes",
+        "description": "Las fuentes que requieren clave se consultan en cada intervalo (5 minutos como mínimo, 30 por defecto), una sola vez para todas las entradas que usan la misma clave: cada llamada cuenta en una cuota o se paga. No se envía nada durante una pausa. En un trayecto, la vigilancia limita las peticiones a los días y horas elegidos (las horas pueden pasar de medianoche): fuera de ellos no se pide nada, y se hace una comprobación al abrirse. Las notificaciones del teléfono llegan solas.",
+        "data": {
+          "alert_interval": "Minutos entre peticiones"
+        },
+        "sections": {
+          "watch": {
+            "name": "Vigilar el trayecto habitual (opcional)",
+            "data": {
+              "enabled": "Vigilar",
+              "days": "Días",
+              "start": "Inicio",
+              "end": "Fin"
+            }
+          }
+        }
       }
     },
     "error": {
       "no_line_selected": "Elija al menos una línea.",
       "no_station_selected": "Elija al menos una estación.",
-      "invalid_pause": "Comprueba ambos extremos de cada intervalo."
+      "invalid_pause": "Comprueba ambos extremos de cada intervalo.",
+      "ekispert_key_required": "Escriba la clave de Ekispert.",
+      "ekispert_lines_required": "Elija al menos una línea.",
+      "ekispert_forbidden": "Ekispert rechazó la clave (HTTP 403): la clave es incorrecta, o la función de alertas no forma parte de su contrato. Hace falta una clave de pago.",
+      "ekispert_unavailable": "No se puede contactar con Ekispert ahora; los códigos de línea aún se pueden escribir.",
+      "navitime_invalid": "Compruebe el host (solo un nombre), el identificador de cliente y los enlaces de líneas.",
+      "phone_invalid": "Elija el sensor, al menos una aplicación y al menos una regla.",
+      "invalid_watch": "Compruebe los dos extremos del horario de vigilancia."
     }
   },
   "device": {
@@ -162,6 +309,12 @@
       },
       "park_ride": {
         "name": "Plazas libres en {name}"
+      },
+      "next_journey": {
+        "name": "Próximo trayecto"
+      },
+      "journey_arrival": {
+        "name": "Llegada"
       }
     },
     "binary_sensor": {
@@ -200,6 +353,14 @@
         "5": "viernes",
         "6": "sábado",
         "7": "domingo"
+      }
+    },
+    "alert_sources": {
+      "options": {
+        "network": "Las alertas de la propia red",
+        "ekispert": "Ekispert (clave de pago)",
+        "navitime": "NAVITIME (contrato directo)",
+        "phone": "Notificaciones del teléfono (Android)"
       }
     }
   }

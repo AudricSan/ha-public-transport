@@ -25,18 +25,20 @@ from collections.abc import Iterable, Iterator
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta, tzinfo
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import aiohttp
 from homeassistant.helpers.json import json_bytes
 from homeassistant.util import dt as dt_util
 from homeassistant.util.json import JSON_DECODE_EXCEPTIONS, json_loads
+from yarl import URL
 
 from .base import (
     Alert,
     Departure,
     Line,
     Provider,
+    ProviderAuthError,
     ProviderError,
     ProviderRateLimitError,
     Stop,
@@ -44,7 +46,7 @@ from .base import (
     fold,
     tidy_name,
 )
-from .gtfs_rt import STOP_NO_DATA, STOP_SKIPPED, TRIP_CANCELED, DecodeError, Feed, TripUpdate, parse_feed
+from .gtfs_rt import STOP_SKIPPED, TRIP_CANCELED, Correction, DecodeError, Feed, TripUpdate, parse_feed
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -62,6 +64,8 @@ LOOKAHEAD = timedelta(hours=24)
 PER_STOP = 30
 # A departure a few minutes late is still worth listing when the real-time feed fails.
 PAST = timedelta(minutes=2)
+# The last trip updates read are lent to the map for this long: a little more than the longest update interval.
+UPDATES_KEPT = 11 * 60
 HEX = re.compile(r"^#?([0-9a-fA-F]{6})$")
 # GTFS route types (basic and extended) as the integration's modes.
 ROUTE_MODES = {0: "tram", 1: "metro", 2: "train", 3: "bus", 4: "ferry", 5: "tram", 6: "cable", 7: "funicular"}
@@ -117,6 +121,43 @@ def _rows(archive: zipfile.ZipFile, name: str) -> Iterator[dict[str, str]]:
             yield dict(zip(header, (v.strip() for v in row), strict=False))
 
 
+class _Translations:
+    """translations.txt in one language: a field's text by record id (else by its original text, as `field_value`
+    files do). Without a language nothing is read and every text stays as it is."""
+
+    def __init__(self, archive: zipfile.ZipFile | None = None, language: str | None = None) -> None:
+        self._language = (language or "").lower()
+        self._texts: dict[tuple[str, str, str, str], dict[str, str]] = {}
+        if archive is None or not self._language:
+            return
+        for row in _rows(archive, "translations.txt"):
+            record, value = row.get("record_id", ""), row.get("field_value", "")
+            if row.get("translation") and (record or value):
+                kind = "record" if record else "value"
+                key = (row.get("table_name", ""), row.get("field_name", ""), kind, record or value)
+                self._texts.setdefault(key, {})[row.get("language", "").lower()] = row["translation"]
+
+    def _found(self, table: str, field_name: str, record_id: str, value: str) -> list[dict[str, str]]:
+        return [
+            texts
+            for kind, key in (("record", record_id), ("value", value))
+            if (texts := self._texts.get((table, field_name, kind, key)))
+        ]
+
+    def get(self, table: str, field_name: str, record_id: str, value: str) -> str:
+        """The text in the language, else the original one."""
+        if value:
+            for texts in self._found(table, field_name, record_id, value):
+                if self._language in texts:
+                    return texts[self._language]
+        return value
+
+    def aliases(self, table: str, field_name: str, record_id: str, value: str) -> list[str]:
+        """The original text and its translations in every language, in order, without repeats."""
+        found = [value, *(t for texts in self._found(table, field_name, record_id, value) for t in texts.values())]
+        return list(dict.fromkeys(found)) if value else []
+
+
 @dataclass(slots=True)
 class Timetable:
     """The scheduled passages at some stops: (seconds, trip id, stop sequence) by stop id, sorted by time."""
@@ -141,12 +182,15 @@ class GtfsStatic:
     stop_routes: dict[str, set[str]] = field(default_factory=dict)
     stop_headsigns: dict[str, set[str]] = field(default_factory=dict)
     timetable: Timetable | None = None
+    # The language of the names (None: as written in the file) and the other names of a stop, for the search.
+    language: str | None = None
+    aliases: dict[str, list[str]] = field(default_factory=dict)
 
     @classmethod
-    def load(cls, path: Path, stop_ids: frozenset[str] = frozenset()) -> GtfsStatic:
+    def load(cls, path: Path, stop_ids: frozenset[str] = frozenset(), language: str | None = None) -> GtfsStatic:
         """Read stops, routes, trips, calendars, which routes serve which stop and the timetable of `stop_ids`, in
         one pass over stop_times (the biggest file by far: millions of rows for a national network)."""
-        static = cls(path=path)
+        static = cls(path=path, language=language)
         try:
             with zipfile.ZipFile(path) as archive:
                 static._read(archive, stop_ids)
@@ -158,20 +202,28 @@ class GtfsStatic:
         self.timezone = next((r.get("agency_timezone") or "" for r in _rows(archive, "agency.txt")), "") or (
             "Europe/Paris"
         )
+        words = _Translations(archive, self.language)
         for row in _rows(archive, "stops.txt"):
             if row.get("stop_id") and row.get("location_type", "0") in ("", "0"):
-                self.stops[row["stop_id"]] = (
-                    row.get("stop_name") or row["stop_id"],
+                stop_id, original = row["stop_id"], row.get("stop_name", "")
+                self.stops[stop_id] = (
+                    words.get("stops", "stop_name", stop_id, original) or stop_id,
                     _float(row.get("stop_lat")),
                     _float(row.get("stop_lon")),
                     row.get("parent_station", ""),
                 )
+                names = words.aliases("stops", "stop_name", stop_id, original)
+                if len(names) > 1:
+                    self.aliases[stop_id] = names
         for row in _rows(archive, "routes.txt"):
             if row.get("route_id"):
-                self.lines[row["route_id"]] = Line(
-                    id=row["route_id"],
-                    short_name=row.get("route_short_name") or row.get("route_long_name") or row["route_id"],
-                    long_name=(row.get("route_long_name") or None) if row.get("route_short_name") else None,
+                route_id = row["route_id"]
+                short = words.get("routes", "route_short_name", route_id, row.get("route_short_name", ""))
+                long = words.get("routes", "route_long_name", route_id, row.get("route_long_name", ""))
+                self.lines[route_id] = Line(
+                    id=route_id,
+                    short_name=short or long or route_id,
+                    long_name=(long or None) if short else None,
                     color=_color(row.get("route_color")),
                     text_color=_color(row.get("route_text_color")),
                     mode=_mode(row.get("route_type")),
@@ -182,7 +234,7 @@ class GtfsStatic:
                 self.trips[row["trip_id"]] = (
                     row.get("route_id", ""),
                     row.get("service_id", ""),
-                    row.get("trip_headsign", ""),
+                    words.get("trips", "trip_headsign", row["trip_id"], row.get("trip_headsign", "")),
                     int(direction) if direction.isdigit() else None,
                     row.get("trip_short_name", "").strip() or None,
                 )
@@ -253,6 +305,42 @@ class GtfsStatic:
             items.sort()
         return timetable
 
+    def stop_calls(self) -> dict[str, list[tuple[int, int, int, str, bool, bool]]]:
+        """The calls of every trip, by stop sequence: (sequence, arrival, departure, stop id, may board, may alight).
+
+        Times are seconds after the service day's noon minus 12 h. A row with neither time is a stop the train passes
+        without calling (some express trains list them), left out; with one time only, it serves for both.
+        """
+        calls: dict[str, list[tuple[int, int, int, str, bool, bool]]] = {}
+        try:
+            with zipfile.ZipFile(self.path) as archive:
+                for row in _rows(archive, "stop_times.txt"):
+                    trip_id, stop_id = row.get("trip_id", ""), row.get("stop_id", "")
+                    arrival, departure = _seconds(row.get("arrival_time", "")), _seconds(row.get("departure_time", ""))
+                    if trip_id not in self.trips or not stop_id or (arrival is None and departure is None):
+                        continue
+                    arrival = departure if arrival is None else arrival
+                    departure = arrival if departure is None else departure
+                    calls.setdefault(trip_id, []).append(
+                        (
+                            _int(row.get("stop_sequence")),
+                            arrival,
+                            departure,
+                            stop_id,
+                            row.get("pickup_type") != "1",
+                            row.get("drop_off_type") != "1",
+                        )
+                    )
+        except (OSError, zipfile.BadZipFile, csv.Error) as err:
+            raise ProviderError(f"Invalid GTFS file: {err}") from err
+        for items in calls.values():
+            items.sort(key=lambda call: call[0])
+        return calls
+
+    def zip_version(self) -> tuple[float, int]:
+        """What tells this zip from the next one (its modification time and size)."""
+        return _file_version(self.path)
+
     def runs(self, service_id: str, day: date) -> bool:
         exception = self.exceptions.get(service_id, {}).get(day)
         if exception is not None:
@@ -307,7 +395,8 @@ _STATIC: dict[Path, tuple[tuple[float, int], GtfsStatic]] = {}
 _LOCKS: dict[Path, asyncio.Lock] = {}
 # What a parsed GTFS kept on disk is: bumped whenever GtfsStatic changes shape, so an older one is read again.
 # 2: plain JSON (`<slug>.cache.json`) instead of a pickle (`<slug>.cache`, deleted when found).
-CACHE_VERSION = 2
+# 3: the language of the names and the other names of a stop (`language`, `aliases`).
+CACHE_VERSION = 3
 CACHE_SUFFIX = ".cache.json"
 
 
@@ -413,6 +502,10 @@ class GtfsProvider(Provider):
     area = "transport.data.gouv.fr"
     url = "https://transport.data.gouv.fr"
     needs_network = True
+    # A key refused (HTTP 401 or 403) is told as such, when one was sent.
+    refuses_key: ClassVar[bool] = False
+    # Put before the dataset id in the names of the files kept on disk, so that two providers never share one.
+    cache_prefix: ClassVar[str] = ""
 
     def __init__(self, session: aiohttp.ClientSession, api_key: str | None = None, **kwargs: Any) -> None:
         super().__init__(session, api_key, **kwargs)
@@ -422,6 +515,8 @@ class GtfsProvider(Provider):
         self.network_name = self.feed.name
         self._static: GtfsStatic | None = None
         self._followed: frozenset[str] = frozenset()
+        # The last trip updates read, and when (monotonic); nothing once every feed failed.
+        self._last_updates: tuple[float, dict[str, TripUpdate]] | None = None
 
     @property
     def key(self) -> str:
@@ -430,11 +525,56 @@ class GtfsProvider(Provider):
     # ── Static timetable ────────────────────────────────────────────────────────────────────────────────────────
     def _paths(self) -> tuple[Path, Path]:
         base = self.cache_dir or Path(".")
-        slug = re.sub(r"[^A-Za-z0-9_-]", "_", self.feed.id)
+        slug = re.sub(r"[^A-Za-z0-9_-]", "_", self.cache_prefix + self.feed.id)
         return base / f"{slug}.zip", base / f"{slug}.json"
 
     def follow(self, stops: list[Stop]) -> None:
         self._followed = frozenset(s.id for s in stops)
+
+    # ── Hooks of the providers built on this one ────────────────────────────────────────────────────────────────
+    @property
+    def _names_language(self) -> str | None:
+        """The language of the stop, line and destination names, read from translations.txt (None: as written)."""
+        return None
+
+    @property
+    def _alert_languages(self) -> tuple[str, ...]:
+        return ("fr", "en")
+
+    def _adjust(self, static: GtfsStatic) -> None:  # noqa: B027 — optional hook, nothing to do for most networks
+        """Correct what the network's file gets wrong, once the file is read (called again at every load: it must
+        leave a corrected timetable as it is)."""
+
+    def _auth(self, url: str, *, download: bool) -> tuple[dict[str, str], dict[str, str]]:
+        """The headers and the query parameters that carry the API key to this URL (a timetable download has none)."""
+        if download or not self.api_key:
+            return {}, {}
+        return {"Authorization": f"Bearer {self.api_key}"}, {}
+
+    def _redact(self, text: str) -> str:
+        """A message without what must not be shown (the key, when it travels in the URL)."""
+        return text
+
+    def redact(self, text: str) -> str:
+        """A message of any provider, to be shown or logged, without the key."""
+        text = self._redact(text)
+        return text.replace(self.api_key, "***") if self.api_key else text
+
+    def _cause(self, err: Exception) -> Exception | None:
+        """What a provider error is chained to: the failure itself, unless it could tell the key."""
+        return err
+
+    def _request(
+        self, url: str, *, download: bool, headers: dict[str, str] | None = None
+    ) -> tuple[str | URL, dict[str, str], bool]:
+        """What to ask the session for: the URL with its key parameters, the headers, and whether a key goes along."""
+        keyed, params = self._auth(url, download=download)
+        target = URL(url).update_query(params) if params else url
+        return target, {**(headers or {}), **keyed}, bool(keyed or params)
+
+    def _check_key(self, status: int, sent: bool) -> None:
+        if self.refuses_key and sent and status in (401, 403):
+            raise ProviderAuthError(f"{self.network_name} refused the API key")
 
     async def _load_static(self, *, refresh: bool = False) -> GtfsStatic:
         """The parsed timetable: downloaded when missing or a day old, parsed again when the file changed.
@@ -460,17 +600,20 @@ class GtfsProvider(Provider):
                     raise
                 _LOGGER.warning("Could not refresh the %s timetable, keeping the one on disk", self.network_name)
         version = await self._executor(_file_version, path)
+        language = self._names_language
         cached = _STATIC.get(path)
-        if cached is None or cached[0] != version:
-            static = await self._executor(_read_cache, _cache_path(path), version)
+        # Read again when the zip changed, or when it was read for names in another language.
+        if cached is None or cached[0] != version or cached[1].language != language:
+            static = await self._executor(_read_cache, _cache_path(path), version, language)
             if static is None:
                 wanted = self._followed | (cached[1].timetable.stop_ids if cached and cached[1].timetable else set())
                 started = time.monotonic()
-                static = await self._executor(GtfsStatic.load, path, frozenset(wanted))
+                static = await self._executor(GtfsStatic.load, path, frozenset(wanted), language)
                 _LOGGER.debug("%s timetable read in %.1f s", self.network_name, time.monotonic() - started)
                 await self._executor(_write_cache, _cache_path(path), version, static)
             _STATIC[path] = (version, static)
             cached = _STATIC[path]
+        self._adjust(cached[1])
         self._static = cached[1]
         return self._static
 
@@ -481,13 +624,15 @@ class GtfsProvider(Provider):
         if meta.get("last_modified"):
             headers["If-Modified-Since"] = meta["last_modified"]
         partial = path.with_suffix(".part")
+        target, headers, sent = self._request(self.feed.gtfs_url, download=True, headers=headers)
         try:
-            async with self._session.get(self.feed.gtfs_url, headers=headers, timeout=DOWNLOAD_TIMEOUT) as resp:
+            async with self._session.get(target, headers=headers, timeout=DOWNLOAD_TIMEOUT) as resp:
                 if resp.status == 304:
                     await self._executor(_write_json, meta_path, {**meta, "fetched": time.time()})
                     return
                 if resp.status == 429:
                     raise ProviderRateLimitError(f"{self.network_name} timetable quota reached")
+                self._check_key(resp.status, sent)
                 if resp.status >= 400:
                     raise ProviderError(f"{self.network_name} timetable answered HTTP {resp.status}")
                 await self._executor(partial.parent.mkdir, 0o755, True, True)
@@ -508,7 +653,8 @@ class GtfsProvider(Provider):
         except TimeoutError as err:
             raise ProviderError(f"Timeout while downloading the {self.network_name} timetable") from err
         except aiohttp.ClientError as err:
-            raise ProviderError(f"Cannot download the {self.network_name} timetable: {err}") from err
+            message = self._redact(f"Cannot download the {self.network_name} timetable: {err}")
+            raise ProviderError(message) from self._cause(err)
         if not await self._executor(_is_timetable, partial):
             await self._executor(partial.unlink, True)
             raise ProviderError(f"The {self.network_name} timetable is not a GTFS zip")
@@ -534,20 +680,22 @@ class GtfsProvider(Provider):
 
     # ── Real time ───────────────────────────────────────────────────────────────────────────────────────────────
     async def _feed(self, url: str) -> Feed:
-        headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
+        target, headers, sent = self._request(url, download=False)
         try:
-            async with self._session.get(url, headers=headers, timeout=TIMEOUT) as resp:
+            async with self._session.get(target, headers=headers, timeout=TIMEOUT) as resp:
                 if resp.status == 429:
                     raise ProviderRateLimitError(f"{self.network_name} real-time quota reached")
+                self._check_key(resp.status, sent)
                 if resp.status >= 400:
                     raise ProviderError(f"{self.network_name} real time answered HTTP {resp.status}")
                 body = await resp.read()
         except TimeoutError as err:
             raise ProviderError(f"Timeout while calling the {self.network_name} real time") from err
         except aiohttp.ClientError as err:
-            raise ProviderError(f"Cannot reach the {self.network_name} real time: {err}") from err
+            message = self._redact(f"Cannot reach the {self.network_name} real time: {err}")
+            raise ProviderError(message) from self._cause(err)
         try:
-            return parse_feed(body)
+            return parse_feed(body, self._alert_languages)
         except DecodeError as err:
             raise ProviderError(f"Invalid GTFS-RT feed from {self.network_name}: {err}") from err
 
@@ -564,8 +712,27 @@ class GtfsProvider(Provider):
                 if update.trip_id:
                     updates[update.trip_id] = update
         if errors and len(errors) == len(self.feed.realtime_urls):
+            self._last_updates = None
             raise errors[0]
+        self._last_updates = (time.monotonic(), updates)
         return updates
+
+    # ── For the journeys ────────────────────────────────────────────────────────────────────────────────────────
+    async def timetable(self, *, refresh: bool = False) -> GtfsStatic:
+        """The parsed timetable, shared with every other provider of the same file (`refresh`: fetch a newer one)."""
+        return await self._load_static(refresh=refresh)
+
+    async def trip_updates(self) -> dict[str, TripUpdate]:
+        """The real-time trip updates by trip id; empty without a feed, an error when every feed failed."""
+        return await self._trip_updates()
+
+    def recent_trip_updates(self) -> dict[str, TripUpdate] | None:
+        """The trip updates the last update of the entities read, without asking the network again; None without a feed,
+        when it failed or when they are too old (updates paused)."""
+        if not self.feed.realtime_urls or self._last_updates is None:
+            return None
+        read, updates = self._last_updates
+        return updates if time.monotonic() - read < UPDATES_KEPT else None
 
     # ── Provider API ────────────────────────────────────────────────────────────────────────────────────────────
     async def prepare(self) -> None:
@@ -579,7 +746,9 @@ class GtfsProvider(Provider):
         found = [
             Stop(id=stop_id, name=tidy_name(name), mode=static.mode_of(stop_id), latitude=lat, longitude=lon)
             for stop_id, (name, lat, lon, _) in static.stops.items()
-            if all(w in fold(name) for w in words) and stop_id in static.stop_routes
+            # The name shown, or the same name in another language (translations.txt).
+            if any(all(w in fold(n) for w in words) for n in (name, *static.aliases.get(stop_id, ())))
+            and stop_id in static.stop_routes
         ]
         return sorted(found, key=lambda s: (MODE_ORDER.index(s.mode), s.name.lower(), s.id))[:60]
 
@@ -692,35 +861,10 @@ def _apply(
     scheduled, trip_id, sequence, service_date = item
     route_id, _, headsign, direction, number = static.trips[trip_id]
     line = static.lines.get(route_id)
-    update = updates.get(trip_id)
-    if update is not None and update.start_date and update.start_date != service_date:
-        update = None
-    when, realtime = scheduled, False
-    if update is not None:
-        if update.relationship == TRIP_CANCELED:
-            return None
-        matched, previous = None, None
-        for stu in update.stop_time_updates:
-            if (stu.stop_sequence is not None and stu.stop_sequence == sequence) or (
-                stu.stop_sequence is None and stu.stop_id == stop_id
-            ):
-                matched = stu
-                break
-            if stu.stop_sequence is not None and stu.stop_sequence < sequence:
-                previous = stu
-        if matched is not None and matched.relationship == STOP_SKIPPED:
-            return None
-        source = matched or previous
-        if source is not None and source.relationship != STOP_NO_DATA:
-            if matched is not None and (matched.departure_time or matched.arrival_time):
-                when = dt_util.utc_from_timestamp(matched.departure_time or matched.arrival_time or 0)
-                realtime = True
-            else:
-                delay = source.departure_delay if source.departure_delay is not None else source.arrival_delay
-                if delay is not None:
-                    when, realtime = scheduled + timedelta(seconds=delay), True
-        elif update.delay is not None:
-            when, realtime = scheduled + timedelta(seconds=update.delay), True
+    fixed = Correction(updates.get(trip_id), service_date).at(stop_id, sequence, scheduled)
+    if fixed is None:
+        return None
+    when, realtime = fixed
     return Departure(
         line_id=route_id,
         line=line.short_name if line else route_id,
@@ -824,6 +968,8 @@ def _static_to_json(static: GtfsStatic) -> dict[str, Any]:
         "stop_routes": {k: sorted(v) for k, v in static.stop_routes.items()},
         "stop_headsigns": {k: sorted(v) for k, v in static.stop_headsigns.items()},
         "timetable": None if tt is None else {"stop_ids": sorted(tt.stop_ids), "passages": tt.passages},
+        "language": static.language,
+        "aliases": static.aliases,
     }
 
 
@@ -833,6 +979,8 @@ def _static_from_json(data: dict[str, Any], zip_path: Path) -> GtfsStatic:
     return GtfsStatic(
         path=zip_path,
         timezone=str(data["timezone"]),
+        language=data["language"],
+        aliases={k: list(v) for k, v in data["aliases"].items()},
         stops={k: tuple(v) for k, v in data["stops"].items()},
         lines={k: Line(**v) for k, v in data["lines"].items()},
         trips={k: tuple(v) for k, v in data["trips"].items()},
@@ -851,8 +999,9 @@ def _static_from_json(data: dict[str, Any], zip_path: Path) -> GtfsStatic:
     )
 
 
-def _read_cache(path: Path, version: tuple[float, int]) -> GtfsStatic | None:
-    """The GTFS parsed at a previous start, when it was parsed from this very zip (else None: read the zip)."""
+def _read_cache(path: Path, version: tuple[float, int], language: str | None = None) -> GtfsStatic | None:
+    """The GTFS parsed at a previous start, when it was parsed from this very zip, with the names in this language
+    (else None: read the zip)."""
     # The pickle of the versions before 1.7.6 is never read (a file read back must not be able to run code): dropped.
     path.with_name(path.name.removesuffix(CACHE_SUFFIX) + ".cache").unlink(missing_ok=True)
     try:
@@ -869,10 +1018,11 @@ def _read_cache(path: Path, version: tuple[float, int]) -> GtfsStatic | None:
     ):
         return None
     try:
-        return _static_from_json(data["static"], path.with_name(path.name.removesuffix(CACHE_SUFFIX) + ".zip"))
+        static = _static_from_json(data["static"], path.with_name(path.name.removesuffix(CACHE_SUFFIX) + ".zip"))
     except (KeyError, TypeError, ValueError, IndexError, AttributeError) as err:  # damaged: read again from the zip
         _LOGGER.debug("Ignoring the GTFS cache %s: %s", path.name, err)
         return None
+    return static if static.language == language else None
 
 
 def _write_cache(path: Path, version: tuple[float, int], static: GtfsStatic) -> None:

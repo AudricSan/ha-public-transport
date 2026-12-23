@@ -1,9 +1,13 @@
 """Config flow: network, stop search, stop, lines. One config entry per stop; on a network that publishes them, an
-entry of bike-share stations and park-and-rides alone instead (one per network)."""
+entry of bike-share stations and park-and-rides alone instead (one per network); on a provider whose networks
+combine, an entry of a journey from a station to another instead (companies, departure, arrival)."""
 
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import json
+from functools import partial
 from typing import Any
 
 import voluptuous as vol
@@ -26,10 +30,15 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
     TimeSelector,
 )
+from homeassistant.util import dt as dt_util
 from homeassistant.util.location import distance as geo_distance
 
-from . import entry_stop, is_mobility_entry, provider_options
+from . import entry_stop, is_journey_entry, is_mobility_entry, journeys, provider_options
+from .alert_flow import AlertOptionsMixin
 from .const import (
+    CONF_ALERT_SOURCES,
+    CONF_COMPANIES,
+    CONF_DESTINATION,
     CONF_KIND,
     CONF_LINES,
     CONF_MAX_DEPARTURES,
@@ -37,6 +46,7 @@ from .const import (
     CONF_MOBILITY_NAMES,
     CONF_MODE,
     CONF_NETWORK,
+    CONF_ORIGIN,
     CONF_PAUSE,
     CONF_PROVIDER,
     CONF_QUERY,
@@ -46,17 +56,22 @@ from .const import (
     CONF_STOP_ID,
     CONF_STOP_NAME,
     DEFAULT_MAX_DEPARTURES,
+    DEFAULT_MAX_JOURNEYS,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
+    KIND_JOURNEY,
     KIND_MOBILITY,
+    MAX_JOURNEYS,
     MAX_MOBILITY_CHOICES,
     MAX_SCAN_INTERVAL,
     MIN_SCAN_INTERVAL,
     MOBILITY_RADIUS,
 )
+from .coordinator import load_networks, scope_journey
 from .providers import (
     PROVIDERS,
     GtfsNetwork,
+    GtfsProvider,
     Line,
     Mobility,
     Provider,
@@ -65,10 +80,16 @@ from .providers import (
     Stop,
     create_provider,
     fetch_catalog,
+    journey_networks,
     search_networks,
 )
+from .providers.station_pages import StationPagesProvider
 
 CONF_LINE_NAMES = "line_names"
+CONF_STATION = "station"
+# Stations listed after a search, at most; and the lines named in the label of one, enough to tell stations apart.
+MAX_STATIONS = 60
+MAX_STATION_LINES = 6
 PASSWORD = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 # The update interval of an entry (a stop, or stations alone).
 _INTERVAL = NumberSelector(
@@ -140,6 +161,15 @@ class PublicTransportConfigFlow(ConfigFlow, domain=DOMAIN):
         self._progress_shown = False
         self._provider_instance: Provider | None = None
         self._stations: dict[str, tuple[str, str]] = {}
+        # A provider whose networks combine: what the user chose to follow ("station" or "journey"; None: not yet).
+        self._branch: str | None = None
+        self._companies: list[tuple[type[Provider], GtfsNetwork]] = []
+        self._journey_providers: list[GtfsProvider] = []
+        # Every station of the companies, those a search found (by their number), and the departure chosen.
+        self._all_stations: list[journeys.Station] | None = None
+        self._matches: dict[str, journeys.Station] = {}
+        self._origin: journeys.Station | None = None
+        self._destination: journeys.Station | None = None
 
     def _provider(self) -> Provider:
         """One provider for the whole flow: a generic one keeps the timetable it read for the next steps."""
@@ -155,18 +185,66 @@ class PublicTransportConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
+            if user_input[CONF_PROVIDER] != self._provider_id:
+                self._branch = None
             self._provider_id = user_input[CONF_PROVIDER]
             self._api_key = (user_input.get(CONF_API_KEY) or "").strip() or None
             self._provider_instance = None
             cls = PROVIDERS[self._provider_id]
             if cls.api_key_mode == "required" and not self._api_key:
                 return self._user_form({CONF_API_KEY: "api_key_required"})
-            if cls.needs_network:
-                return await self.async_step_network_search()
-            if cls.has_mobility:
-                return await self.async_step_kind()
-            return await self.async_step_search()
+            # The key typed again after it was missing or refused: back to the branch the user had chosen.
+            if cls.journeys and self._branch != "station":
+                return await (self.async_step_journey() if self._branch == "journey" else self.async_step_scope())
+            return await self._async_follow(cls)
         return self._user_form({})
+
+    async def _async_follow(self, cls: type[Provider]) -> ConfigFlowResult:
+        """What follows the choice of a network's provider, to follow the departures of one stop."""
+        if cls.networks:
+            return await self.async_step_operator()
+        if cls.needs_network:
+            return await self.async_step_network_search()
+        if cls.has_mobility:
+            return await self.async_step_kind()
+        return await self.async_step_search()
+
+    async def async_step_scope(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """A provider whose networks combine: the departures at a station, or a journey from one to another."""
+        return self.async_show_menu(step_id="scope", menu_options=["station", "journey"])
+
+    async def async_step_station(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        self._branch = "station"
+        return await self._async_follow(PROVIDERS[self._provider_id])
+
+    async def async_step_journey(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """The companies a journey may use: their trains, and the changes from one company's to another's."""
+        self._branch = "journey"
+        choices = {f"{cls.id}:{network.id}": (cls, network) for cls, network in journey_networks()}
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            picked = [key for key in user_input.get(CONF_COMPANIES) or [] if key in choices]
+            if not picked:
+                errors[CONF_COMPANIES] = "no_company_selected"
+            else:
+                self._companies = [choices[key] for key in picked]
+                if not self._api_key and any(cls.network_needs_key(network) for cls, network in self._companies):
+                    return self._user_form({CONF_API_KEY: "api_key_required"})
+                self._journey_providers = []
+                self._all_stations = None
+                self._download = None
+                return await self.async_step_download()
+        options = [
+            SelectOptionDict(value=key, label=_operator_label(cls, network)) for key, (cls, network) in choices.items()
+        ]
+        schema = vol.Schema(
+            {
+                vol.Required(
+                    CONF_COMPANIES, default=[f"{cls.id}:{network.id}" for cls, network in self._companies]
+                ): SelectSelector(SelectSelectorConfig(options=options, multiple=True, mode=SelectSelectorMode.LIST))
+            }
+        )
+        return self.async_show_form(step_id="journey", data_schema=schema, errors=errors)
 
     async def async_step_kind(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """A network that also publishes them: a stop's departures, or bike-share stations and park-and-rides alone."""
@@ -207,6 +285,27 @@ class PublicTransportConfigFlow(ConfigFlow, domain=DOMAIN):
         schema = vol.Schema({vol.Required(CONF_QUERY, default=self._network_query): TextSelector()})
         return self.async_show_form(step_id="network_search", data_schema=schema, errors=errors)
 
+    async def async_step_operator(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """A provider with its own list of networks: pick one, with no search and no request."""
+        cls = PROVIDERS[self._provider_id]
+        if user_input is not None:
+            network = next(n for n in cls.networks if n.id == user_input[CONF_NETWORK])
+            if cls.network_needs_key(network) and not self._api_key:
+                return self._user_form({CONF_API_KEY: "api_key_required"})
+            self._network = network
+            self._provider_instance = None
+            self._download = None
+            return await self.async_step_download()
+        options = [SelectOptionDict(value=n.id, label=_operator_label(cls, n)) for n in cls.networks]
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_NETWORK): SelectSelector(
+                    SelectSelectorConfig(options=options, mode=SelectSelectorMode.DROPDOWN)
+                )
+            }
+        )
+        return self.async_show_form(step_id="operator", data_schema=schema)
+
     async def async_step_network(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
             self._network = self._networks[user_input[CONF_NETWORK]]
@@ -228,8 +327,7 @@ class PublicTransportConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_download(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """The network's timetable is downloaded and read once (it can take a minute for a big network)."""
         if self._download is None:
-            provider = self._provider()
-            self._download = self.hass.async_create_task(provider.prepare(), f"{DOMAIN}_timetable")
+            self._download = self.hass.async_create_task(self._prepare(), f"{DOMAIN}_timetable")
             self._progress_shown = False
         if not self._download.done():
             self._progress_shown = True
@@ -237,18 +335,53 @@ class PublicTransportConfigFlow(ConfigFlow, domain=DOMAIN):
                 step_id="download",
                 progress_action="download",
                 progress_task=self._download,
-                description_placeholders={"network": self._provider().network_name},
+                description_placeholders={"network": ", ".join(p.network_name for p in self._downloaded())},
             )
-        failed = self._download.exception() is not None
-        if failed:
+        error = self._download.exception()
+        if error is not None:
             self._download = None
+        # A key refused: back to the first step, where it is typed.
+        refused = isinstance(error, ProviderAuthError)
+        # The stop search, or the search of the departure station of a journey.
+        step = "origin_search" if self._branch == "journey" else "search"
         if not self._progress_shown:
             # Done before any progress was shown (eager tasks, timetable already on disk): no progress step to close.
-            return self.async_abort(reason="cannot_connect") if failed else await self.async_step_search()
-        return self.async_show_progress_done(next_step_id="download_failed" if failed else "search")
+            if error is None:
+                return await getattr(self, f"async_step_{step}")()
+            return await self.async_step_download_auth() if refused else self.async_abort(reason="cannot_connect")
+        if error is None:
+            return self.async_show_progress_done(next_step_id=step)
+        return self.async_show_progress_done(next_step_id="download_auth" if refused else "download_failed")
+
+    def _downloaded(self) -> list[Provider]:
+        """The providers whose timetable the flow downloads: the network's, or one for each company of a journey."""
+        if self._branch != "journey":
+            return [self._provider()]
+        if not self._journey_providers:
+            session = async_get_clientsession(self.hass)
+            for cls, network in self._companies:
+                provider = create_provider(
+                    cls.id, session, self._api_key, **provider_options(self.hass, network.as_dict())
+                )
+                if isinstance(provider, GtfsProvider):
+                    self._journey_providers.append(provider)
+        return list(self._journey_providers)
+
+    async def _prepare(self) -> None:
+        providers = self._downloaded()
+        if len(providers) == 1:
+            return await providers[0].prepare()
+        results = await asyncio.gather(*(p.prepare() for p in providers), return_exceptions=True)
+        errors = [result for result in results if isinstance(result, Exception)]
+        if errors:
+            # A key refused comes first: it is typed on the first step.
+            raise next((e for e in errors if isinstance(e, ProviderAuthError)), errors[0])
 
     async def async_step_download_failed(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return self.async_abort(reason="cannot_connect")
+
+    async def async_step_download_auth(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return self._user_form({"base": "invalid_auth"})
 
     async def async_step_search(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
@@ -278,6 +411,152 @@ class PublicTransportConfigFlow(ConfigFlow, domain=DOMAIN):
             errors=errors,
             description_placeholders={"network": self._provider().network_name},
         )
+
+    async def async_step_origin_search(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return await self._station_search("origin", user_input)
+
+    async def async_step_destination_search(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return await self._station_search("destination", user_input)
+
+    async def _station_search(self, side: str, user_input: dict[str, Any] | None) -> ConfigFlowResult:
+        """Find a station of the companies by its name (one choice for the stops of the same name close together)."""
+        errors: dict[str, str] = {}
+        query = ""
+        if user_input is not None:
+            query = user_input[CONF_QUERY].strip()
+            try:
+                if self._all_stations is None:
+                    statics = [(p.key, await p.timetable()) for p in self._journey_providers]
+                    self._all_stations = await self.hass.async_add_executor_job(journeys.station_groups, statics)
+            except ProviderError:
+                errors["base"] = "cannot_connect"
+            found = journeys.search_stations(self._all_stations or [], query)[:MAX_STATIONS]
+            if not found and not errors:
+                errors[CONF_QUERY] = "no_stop_found"
+            elif found:
+                self._matches = {str(number): station for number, station in enumerate(found)}
+                return await getattr(self, f"async_step_{side}")()
+        schema = vol.Schema({vol.Required(CONF_QUERY, default=query): TextSelector()})
+        return self.async_show_form(
+            step_id=f"{side}_search",
+            data_schema=schema,
+            errors=errors,
+            description_placeholders={"origin": self._origin.name if self._origin else ""},
+        )
+
+    async def async_step_origin(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is not None:
+            self._origin = self._matches[user_input[CONF_STATION]]
+            return await self.async_step_destination_search()
+        return self._station_form("origin", {})
+
+    async def async_step_destination(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        if user_input is not None and self._origin is not None:
+            station = self._matches[user_input[CONF_STATION]]
+            if set(station.stops) & set(self._origin.stops):
+                errors["base"] = "same_station"
+            else:
+                await self.async_set_unique_id(self._journey_id(self._origin, station))
+                self._abort_if_unique_id_configured(error="journey_configured")
+                self._destination = station
+                if any(isinstance(p, StationPagesProvider) for p in self._journey_providers):
+                    # A company read page by page: the pages this journey needs are read first, with a progress.
+                    self._download = None
+                    return await self.async_step_pages()
+                return await self._check_journey(station, errors)
+        return self._station_form("destination", errors)
+
+    async def _check_journey(self, destination: journeys.Station, errors: dict[str, str]) -> ConfigFlowResult:
+        assert self._origin is not None
+        errors.update(await self._journey_errors(self._origin, destination))
+        if not errors:
+            return self._create_journey(self._origin, destination)
+        return self._station_form("destination", errors)
+
+    async def async_step_pages(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """The pages of a company read page by page that the journey needs, from its website, one at a time."""
+        if self._download is None:
+            self._download = self.hass.async_create_task(self._read_pages(), f"{DOMAIN}_pages")
+            self._progress_shown = False
+        if not self._download.done():
+            self._progress_shown = True
+            readers = [p.network_name for p in self._journey_providers if isinstance(p, StationPagesProvider)]
+            return self.async_show_progress(
+                step_id="pages",
+                progress_action="pages",
+                progress_task=self._download,
+                description_placeholders={"network": ", ".join(readers)},
+            )
+        if not self._progress_shown:
+            return await self.async_step_checked()
+        return self.async_show_progress_done(next_step_id="checked")
+
+    async def async_step_checked(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """The pages are read (or could not be): the journey is checked, and the entry made."""
+        error = self._download.exception() if self._download is not None else None
+        self._download = None
+        if error is not None or self._destination is None:
+            return self._station_form("destination", {"base": "cannot_connect"})
+        return await self._check_journey(self._destination, {})
+
+    async def _read_pages(self) -> None:
+        assert self._origin is not None and self._destination is not None
+        origin, destination = (journeys.Place(s.name, s.stops) for s in (self._origin, self._destination))
+        for reader in await scope_journey(self.hass, self._journey_providers, origin, destination):
+            await reader.read_pages()
+
+    def _station_form(self, side: str, errors: dict[str, str]) -> ConfigFlowResult:
+        names = {p.key: p.network_name for p in self._journey_providers}
+        options = [
+            SelectOptionDict(value=number, label=_journey_station_label(station, names))
+            for number, station in self._matches.items()
+        ]
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_STATION): SelectSelector(
+                    SelectSelectorConfig(options=options, mode=SelectSelectorMode.DROPDOWN)
+                )
+            }
+        )
+        return self.async_show_form(
+            step_id=side,
+            data_schema=schema,
+            errors=errors,
+            description_placeholders={"origin": self._origin.name if self._origin else ""},
+        )
+
+    def _journey_id(self, origin: journeys.Station, destination: journeys.Station) -> str:
+        """Told by the stops of both stations and the companies: the same journey is added once, and the way back is
+        another one."""
+        companies = sorted(f"{cls.id}:{network.id}" for cls, network in self._companies)
+        digest = hashlib.sha256(json.dumps([origin.stops, destination.stops, companies]).encode()).hexdigest()
+        return f"journey_{digest[:16]}"
+
+    async def _journey_errors(self, origin: journeys.Station, destination: journeys.Station) -> dict[str, str]:
+        """No error when a train takes one from the station to the other within the day ahead."""
+        try:
+            places = (journeys.Place(origin.name, origin.stops), journeys.Place(destination.name, destination.stops))
+            networks, _ = await load_networks(self.hass, self._journey_providers, scope=places)
+            found = await self.hass.async_add_executor_job(
+                partial(journeys.plan, networks, {}, origin.stops, destination.stops, dt_util.now(), count=1)
+            )
+        except ProviderError:
+            return {"base": "cannot_connect"}
+        return {} if found else {"base": "no_journey"}
+
+    def _create_journey(self, origin: journeys.Station, destination: journeys.Station) -> ConfigFlowResult:
+        data: dict[str, Any] = {
+            CONF_KIND: KIND_JOURNEY,
+            CONF_COMPANIES: [
+                {CONF_PROVIDER: cls.id, CONF_NETWORK: network.as_dict()} for cls, network in self._companies
+            ],
+            CONF_ORIGIN: {"name": origin.name, "stops": [list(stop) for stop in origin.stops]},
+            CONF_DESTINATION: {"name": destination.name, "stops": [list(stop) for stop in destination.stops]},
+        }
+        if self._api_key:
+            data[CONF_API_KEY] = self._api_key
+        return self.async_create_entry(title=f"{origin.name} → {destination.name}", data=data)
 
     async def async_step_mobility(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Bike-share stations and park-and-rides followed alone, with no stop: one entry per network."""
@@ -427,10 +706,12 @@ def _pause_options(values, errors):
     return {CONF_PAUSE: pause} if pause else {}
 
 
-class PublicTransportOptionsFlow(OptionsFlow):
+class PublicTransportOptionsFlow(AlertOptionsMixin, OptionsFlow):
     """Lines followed, polling interval, departures kept and the network's API key."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if is_journey_entry(self.config_entry):
+            return await self.async_step_journey(user_input)
         if is_mobility_entry(self.config_entry):
             return await self.async_step_stations(user_input)
         entry = self.config_entry
@@ -464,7 +745,7 @@ class PublicTransportOptionsFlow(OptionsFlow):
                     self.hass.config_entries.async_update_entry(
                         entry, data={**entry.data, CONF_LINE_NAMES: {**names, **known}}
                     )
-                return self.async_create_entry(data=options)
+                return await self.alert_continue(options, list(user_input[CONF_ALERT_SOURCES]), False)
 
         current = entry.options
         api_key = current.get(CONF_API_KEY, entry.data.get(CONF_API_KEY))
@@ -482,7 +763,40 @@ class PublicTransportOptionsFlow(OptionsFlow):
         )
         if stations:
             schema = schema.extend({vol.Optional(CONF_MOBILITY, default=followed): _stations_selector(stations)})
+        schema = schema.extend(self.alert_field())
         return self.async_show_form(step_id="init", data_schema=_pause_schema(schema, entry), errors=errors)
+
+    async def async_step_journey(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """A journey: the update interval, the journeys kept and the key of the companies' API."""
+        entry = self.config_entry
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            pause = _pause_options(user_input, errors)
+            if not errors:
+                options = {
+                    **pause,
+                    CONF_SCAN_INTERVAL: int(user_input[CONF_SCAN_INTERVAL]),
+                    CONF_MAX_DEPARTURES: int(user_input[CONF_MAX_DEPARTURES]),
+                    # An emptied field removes the key, as for a stop.
+                    CONF_API_KEY: (user_input.get(CONF_API_KEY) or "").strip(),
+                }
+                return await self.alert_continue(options, list(user_input[CONF_ALERT_SOURCES]), True)
+        schema = vol.Schema(
+            {
+                vol.Required(
+                    CONF_SCAN_INTERVAL, default=entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
+                ): _INTERVAL,
+                vol.Required(
+                    CONF_MAX_DEPARTURES, default=entry.options.get(CONF_MAX_DEPARTURES, DEFAULT_MAX_JOURNEYS)
+                ): NumberSelector(NumberSelectorConfig(min=1, max=MAX_JOURNEYS, step=1, mode=NumberSelectorMode.BOX)),
+                vol.Optional(
+                    CONF_API_KEY,
+                    description={"suggested_value": entry.options.get(CONF_API_KEY, entry.data.get(CONF_API_KEY))},
+                ): PASSWORD,
+            }
+        )
+        schema = schema.extend(self.alert_field())
+        return self.async_show_form(step_id="journey", data_schema=_pause_schema(schema, entry), errors=errors)
 
     async def async_step_stations(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """An entry of stations alone: the stations followed and the update interval."""
@@ -554,6 +868,17 @@ class PublicTransportOptionsFlow(OptionsFlow):
             return known
         ids = {line.id for line in found}
         return found + [line for line in known if line.id not in ids and line.id in selected]
+
+
+def _operator_label(cls: type[Provider], network: GtfsNetwork) -> str:
+    return f"{network.name} — {network.area}" + (" (API key)" if cls.network_needs_key(network) else "")
+
+
+def _journey_station_label(station: journeys.Station, names: dict[str, str]) -> str:
+    """The name, the companies and the lines serving a station, to tell stations of the same name apart."""
+    lines = ", ".join(station.lines[:MAX_STATION_LINES]) + ("…" if len(station.lines) > MAX_STATION_LINES else "")
+    parts = [station.name, ", ".join(names.get(key, key) for key in station.networks), lines]
+    return " · ".join(part for part in parts if part)
 
 
 async def _hints(provider: Provider, stops: list[Stop]) -> dict[str, tuple[list[str], list[str]]]:

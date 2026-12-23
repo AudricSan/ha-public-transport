@@ -3,13 +3,13 @@
     "step": {
       "user": {
         "title": "Choose a network",
-        "description": "Pick the transit network of your stop. STAR works without a key. Île-de-France Mobilités (PRIM key), TCL (data.grandlyon.com account, typed as login:password) and CTS (open data token) need a free key. GTFS-RT covers every other network publishing real-time data on transport.data.gouv.fr.",
+        "description": "Pick the transit network of your stop. STAR works without a key. Île-de-France Mobilités (PRIM key), TCL (data.grandlyon.com account, typed as login:password) and CTS (open data token) need a free key. GTFS-RT covers every other network publishing real-time data on transport.data.gouv.fr. ODPT covers trains and subways in Japan: Toei works without a key, the other operators need a free ODPT key. GTFS-JP covers small trains and trams in Japan and needs no key. Seibu (Japan) has no open data: its official timetable pages are read instead, and no key is needed. JR East, Osaka Metro and the Kobe subway (Japan) work the same way, with no key. Subway open data covers the subways of Fukuoka and Nagoya from the open timetables of the two cities, and needs no key.",
         "data": {
           "provider": "Network",
           "api_key": "API key (optional)"
         },
         "data_description": {
-          "api_key": "Needed by Île-de-France Mobilités, TCL and CTS; optional for STAR, where it only raises the daily quota."
+          "api_key": "Needed by Île-de-France Mobilités, TCL and CTS, and by the ODPT operators other than Toei; optional for STAR, where it only raises the daily quota; not used by GTFS-JP. Not used by Subway open data."
         }
       },
       "kind": {
@@ -32,6 +32,13 @@
         "description": "Networks matching “{query}”. The timetable of the network is downloaded once a day and kept in Home Assistant.",
         "data": {
           "network": "Network"
+        }
+      },
+      "operator": {
+        "title": "Choose the operator",
+        "description": "ODPT operators other than Toei need the free ODPT key typed on the first step; Toei and the GTFS-JP networks work without one. The subways of Fukuoka and Nagoya (Subway open data) work without a key: their timetables are the open data of the two cities (CC BY). The timetable of the operator is downloaded once a day and kept in Home Assistant. Seibu has no open data: your Home Assistant reads its timetable pages from the official website seibu.ekitan.com, one page at a time, for the private use of your household. Only the scheduled times are shown, with no delays. This integration is not affiliated with Seibu. The same goes for JR East (timetables.jreast.co.jp), Osaka Metro (kensaku.osakametro.co.jp) and the Kobe subway (kotsu.city.kobe.lg.jp): scheduled times only, read page by page, and this integration is not affiliated with any of them.",
+        "data": {
+          "network": "Operator"
         }
       },
       "search": {
@@ -61,10 +68,54 @@
         "data": {
           "mobility": "Stations"
         }
+      },
+      "scope": {
+        "title": "What to follow",
+        "description": "Follow the departures at one station, or a journey from one station to another with its changes, even between companies.",
+        "menu_options": {
+          "station": "Departures at a station",
+          "journey": "A journey between two stations"
+        }
+      },
+      "journey": {
+        "title": "Companies of the journey",
+        "description": "Choose the companies whose trains the journey may take, changes between them included. Their timetables are downloaded once a day and kept in Home Assistant. The ODPT operators marked (API key) need the free ODPT key typed on the first step; the GTFS-JP networks need none. The subways of Fukuoka and Nagoya (Subway open data) work without a key: their timetables are the open data of the two cities (CC BY). Seibu has no open data: your Home Assistant reads its timetable pages from the official website seibu.ekitan.com, one page at a time, for the private use of your household. Only the scheduled times are shown, with no delays. This integration is not affiliated with Seibu. The same goes for JR East (timetables.jreast.co.jp), Osaka Metro (kensaku.osakametro.co.jp) and the Kobe subway (kotsu.city.kobe.lg.jp): scheduled times only, read page by page, and this integration is not affiliated with any of them.",
+        "data": {
+          "companies": "Companies"
+        }
+      },
+      "origin_search": {
+        "title": "Where from?",
+        "description": "Type part of the name of the station to leave from.",
+        "data": {
+          "query": "Station name"
+        }
+      },
+      "origin": {
+        "title": "Choose the departure station",
+        "description": "Stops of the same name close to each other are one station. Each choice lists the companies and the lines serving it.",
+        "data": {
+          "station": "Station"
+        }
+      },
+      "destination_search": {
+        "title": "Where to?",
+        "description": "Type part of the name of the station to go to from {origin}.",
+        "data": {
+          "query": "Station name"
+        }
+      },
+      "destination": {
+        "title": "Choose the arrival station",
+        "description": "Journey from {origin}. Stops of the same name close to each other are one station.",
+        "data": {
+          "station": "Station"
+        }
       }
     },
     "progress": {
-      "download": "Downloading and reading the {network} timetable. This can take a minute for a big network."
+      "download": "Downloading and reading the {network} timetable. This can take a minute for a big network.",
+      "pages": "Reading the {network} timetable pages from the official website, one page at a time. This can take a few minutes."
     },
     "error": {
       "invalid_auth": "The API key was refused.",
@@ -73,14 +124,18 @@
       "no_line_selected": "Choose at least one line.",
       "api_key_required": "This network needs an API key.",
       "no_network_found": "No network with real-time data matches this name.",
-      "no_station_selected": "Choose at least one station."
+      "no_station_selected": "Choose at least one station.",
+      "no_company_selected": "Choose at least one company.",
+      "same_station": "The arrival station must differ from the departure station.",
+      "no_journey": "No journey was found between these stations within a day with these companies. Choose other stations or companies."
     },
     "abort": {
       "already_configured": "This stop is already followed.",
       "no_line": "The network lists no line for this stop.",
       "cannot_connect": "The network's data cannot be reached. Try again later.",
       "no_station": "The network lists no bike station or park-and-ride.",
-      "mobility_configured": "The stations of this network are already followed: add or remove them in the options of that entry."
+      "mobility_configured": "The stations of this network are already followed: add or remove them in the options of that entry.",
+      "journey_configured": "This journey is already followed with these companies. The way back is a journey of its own."
     }
   },
   "options": {
@@ -92,13 +147,15 @@
           "scan_interval": "Update interval",
           "max_departures": "Departures kept",
           "api_key": "API key (optional)",
-          "mobility": "Bike stations and park-and-rides"
+          "mobility": "Bike stations and park-and-rides",
+          "alert_sources": "Alert sources"
         },
         "data_description": {
           "scan_interval": "Every stop of the network is updated in one request, at the shortest interval of its stops.",
           "max_departures": "Number of coming departures in the stop sensor's attributes, shown by the card.",
           "api_key": "Leave empty to use the open data API without a key (an emptied field removes the key).",
-          "mobility": "Followed with the stop: bikes and free docks, free spaces. Nearest first; each one gets a sensor and shows on the card."
+          "mobility": "Followed with the stop: bikes and free docks, free spaces. Nearest first; each one gets a sensor and shows on the card.",
+          "alert_sources": "Where this stop's alerts come from. The network: the alerts of the network itself (default). Choosing none gives no alert. Each other source asks for its own settings next."
         },
         "sections": {
           "pause": {
@@ -136,12 +193,102 @@
             }
           }
         }
+      },
+      "journey": {
+        "title": "Journey options",
+        "data": {
+          "scan_interval": "Update interval",
+          "max_departures": "Journeys kept",
+          "api_key": "API key (optional)",
+          "alert_sources": "Alert sources"
+        },
+        "data_description": {
+          "scan_interval": "Every update fetches the real time of the networks and searches the journeys again.",
+          "max_departures": "Number of coming journeys in the sensor's attributes.",
+          "api_key": "Leave empty to use the open data API without a key (an emptied field removes the key).",
+          "alert_sources": "Where this journey's alerts come from. The network: the alerts of the networks it rides (default). Choosing none gives no alert. Each other source asks for its own settings next."
+        },
+        "sections": {
+          "pause": {
+            "name": "Pause updates (optional)",
+            "data": {
+              "days": "Whole days",
+              "start": "Daily pause starts",
+              "end": "Daily pause ends",
+              "first": "From (inclusive)",
+              "last": "Through (inclusive)"
+            }
+          }
+        }
+      },
+      "alert_ekispert": {
+        "title": "Ekispert alerts",
+        "description": "Ekispert (駅すぱあと) traffic information needs a paid key: the alert function is not among the free ones, and the free terms limit use to a website or the like. One request serves all the entries using the same key, and each one counts in your quota. With a key typed, the lines of the service are listed (one request). No alert received does not mean the trains are on time: the information is broadcast from 15 minutes of delay for JR around Tokyo, 30 minutes elsewhere.",
+        "data": {
+          "ekispert_key": "Ekispert key",
+          "ekispert_lines": "Lines to watch"
+        },
+        "data_description": {
+          "ekispert_key": "Never written in the logs or the diagnostics.",
+          "ekispert_lines": "Choose from the list, or type line codes."
+        }
+      },
+      "alert_navitime": {
+        "title": "NAVITIME alerts",
+        "description": "NAVITIME traffic information is sold on quote (direct contract, not on RapidAPI). Its signature is not published: only an access limited by IP address, with no signature, can be used, so no key is asked. Give the host and the client ID of your contract, and the links of the lines to watch.",
+        "data": {
+          "navitime_host": "Host",
+          "navitime_cid": "Client ID",
+          "navitime_links": "Line links"
+        },
+        "data_description": {
+          "navitime_host": "A host name only, with no scheme and no path."
+        }
+      },
+      "alert_phone": {
+        "title": "Phone notification alerts",
+        "description": "Reads the Last notification sensor of the Home Assistant Android app (Android only). Only the apps chosen here are read: a notification from another app is ignored and never kept or logged. An alert lasts the chosen time, or stops on 平常運転, 運転再開 or 平常.",
+        "data": {
+          "phone_entity": "Last notification sensor",
+          "phone_apps": "Apps (package names)",
+          "phone_words": "Words by line",
+          "phone_duration": "Alert duration (minutes)"
+        },
+        "data_description": {
+          "phone_apps": "The package of each app, as in the package attribute of the sensor.",
+          "phone_words": "One rule a line: Name = word, word. The alert is raised when a notification of a chosen app holds one of the words; a name that is a followed line's name attaches it to that line."
+        }
+      },
+      "alert_schedule": {
+        "title": "When to ask the sources",
+        "description": "Sources that need a key are asked every interval (5 minutes at least, 30 by default), once for all the entries using the same key: every call counts in a quota or is paid. Nothing is sent during a pause. For a journey, the watch limits the requests to chosen days and hours (the hours may pass midnight): outside it nothing is asked, and one check is made when it opens. Phone notifications arrive by themselves.",
+        "data": {
+          "alert_interval": "Minutes between requests"
+        },
+        "sections": {
+          "watch": {
+            "name": "Watch the usual journey (optional)",
+            "data": {
+              "enabled": "Watch",
+              "days": "Days",
+              "start": "Starts",
+              "end": "Ends"
+            }
+          }
+        }
       }
     },
     "error": {
       "no_line_selected": "Choose at least one line.",
       "no_station_selected": "Choose at least one station.",
-      "invalid_pause": "Check both ends of each time or date range."
+      "invalid_pause": "Check both ends of each time or date range.",
+      "ekispert_key_required": "Type the Ekispert key.",
+      "ekispert_lines_required": "Choose at least one line.",
+      "ekispert_forbidden": "Ekispert refused the key (HTTP 403): the key is wrong, or the alert function is not part of its contract. It needs a paid key.",
+      "ekispert_unavailable": "Ekispert cannot be reached now; the line codes can still be typed.",
+      "navitime_invalid": "Check the host (a name only), the client ID and the line links.",
+      "phone_invalid": "Choose the sensor, at least one app and at least one rule.",
+      "invalid_watch": "Check both ends of the watch hours."
     }
   },
   "device": {
@@ -162,6 +309,12 @@
       },
       "park_ride": {
         "name": "Free spaces at {name}"
+      },
+      "next_journey": {
+        "name": "Next journey"
+      },
+      "journey_arrival": {
+        "name": "Arrival"
       }
     },
     "binary_sensor": {
@@ -200,6 +353,14 @@
         "5": "Friday",
         "6": "Saturday",
         "7": "Sunday"
+      }
+    },
+    "alert_sources": {
+      "options": {
+        "network": "The network's own alerts",
+        "ekispert": "Ekispert (paid key)",
+        "navitime": "NAVITIME (direct contract)",
+        "phone": "Phone notifications (Android)"
       }
     }
   }

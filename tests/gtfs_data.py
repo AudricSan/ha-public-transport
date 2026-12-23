@@ -104,29 +104,44 @@ def stop_time(
     return message(2, body)
 
 
-def alert(entity_id: str, header: str, *, route_id: str = "", stop_id: str = "", severity: int = 3) -> bytes:
+def translated_in(number: int, texts: dict[str, str]) -> bytes:
+    """A TranslatedString with a translation per language."""
+    return message(number, *(message(1, text(1, value), text(2, lang)) for lang, value in texts.items()))
+
+
+def alert(
+    entity_id: str,
+    header: str,
+    *,
+    route_id: str = "",
+    stop_id: str = "",
+    severity: int = 3,
+    texts: dict[str, str] | None = None,
+) -> bytes:
+    """An alert in French, or with its `texts` by language (the header)."""
     informed = message(5, (text(2, route_id) if route_id else b"") + (text(5, stop_id) if stop_id else b""))
     now = int(dt_util.utcnow().timestamp())
     period = message(1, varint(1, now - 600), varint(2, now + 3600))
-    body = period + informed + translated(10, header) + translated(11, f"{header} (détails)") + varint(14, severity)
+    title = translated_in(10, texts) if texts else translated(10, header)
+    body = period + informed + title + translated(11, f"{header} (détails)") + varint(14, severity)
     return message(2, text(1, entity_id), message(5, body))
 
 
 # ── GTFS zip ──────────────────────────────────────────────────────────────────────────────────────────────────────
-def local_now() -> datetime:
-    return dt_util.now(dt_util.get_time_zone(ZONE))
+def local_now(zone: str = ZONE) -> datetime:
+    return dt_util.now(dt_util.get_time_zone(zone))
 
 
-def gtfs_time(minutes: float) -> str:
+def gtfs_time(minutes: float, zone: str = ZONE) -> str:
     """A GTFS time `minutes` from now, counted from today's midnight in the network's time zone."""
-    now = local_now()
+    now = local_now(zone)
     midnight = datetime(now.year, now.month, now.day, 12, tzinfo=now.tzinfo) - timedelta(hours=12)
     seconds = int((now + timedelta(minutes=minutes) - midnight).total_seconds())
     return f"{seconds // 3600:02d}:{seconds % 3600 // 60:02d}:{seconds % 60:02d}"
 
 
-def service_date(offset: int = 0) -> str:
-    return (local_now().date() + timedelta(days=offset)).strftime("%Y%m%d")
+def service_date(offset: int = 0, zone: str = ZONE) -> str:
+    return (local_now(zone).date() + timedelta(days=offset)).strftime("%Y%m%d")
 
 
 def _csv(header: str, *rows: str) -> str:
@@ -208,6 +223,79 @@ def gtfs_zip_times(*stop_times: tuple[str, float], service: str = "DAILY") -> by
         ),
         "stop_times.txt": _csv("trip_id,arrival_time,departure_time,stop_id,stop_sequence,pickup_type", times),
     }
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        for name, content in files.items():
+            archive.writestr(name, "﻿" + content if name == "stops.txt" else content)
+    return buffer.getvalue()
+
+
+def gtfs_zip_japan(*, record_ids: bool = False, translations: bool = True) -> bytes:
+    """A Japanese subway: names in Japanese, their English and hiragana in translations.txt, by `field_value` (the
+    text to translate) or, with `record_ids`, by `record_id`. The line has no short name, as at Toei.
+
+    Stops K1 and K2 are both Kasuga (春日), H1 is Hakusan (白山) with no translation; t1 goes to 西高島平 (translated),
+    t2 to 目黒 (not).
+    """
+    zone = "Asia/Tokyo"
+    start, end = service_date(-30, zone), service_date(30, zone)
+    header = "table_name,field_name,language,translation,record_id,record_sub_id,field_value"
+    # The same texts, told by their original text or by the id of their record.
+    if record_ids:
+        rows = [
+            "stops,stop_name,ja,春日,K1,,",
+            "stops,stop_name,en,Kasuga,K1,,",
+            "stops,stop_name,ja-Hrkt,かすが,K1,,",
+            # A text told by its value: the record id of K1 above wins, K2 takes this one.
+            "stops,stop_name,en,Kasuga by value,,,春日",
+            "routes,route_long_name,en,Mita Line,R1,,",
+            "trips,trip_headsign,en,Nishi-Takashimadaira,t1,,",
+        ]
+    else:
+        rows = [
+            "stops,stop_name,ja,春日,,,春日",
+            "stops,stop_name,en,Kasuga,,,春日",
+            "stops,stop_name,ja-Hrkt,かすが,,,春日",
+            "routes,route_long_name,ja,三田線,,,三田線",
+            "routes,route_long_name,en,Mita Line,,,三田線",
+            "trips,trip_headsign,ja,西高島平,,,西高島平",
+            "trips,trip_headsign,en,Nishi-Takashimadaira,,,西高島平",
+        ]
+    files = {
+        "agency.txt": _csv(
+            "agency_id,agency_name,agency_url,agency_timezone", f"A,東京都交通局,https://example.org,{zone}"
+        ),
+        "stops.txt": _csv(
+            "stop_id,stop_name,stop_lat,stop_lon,location_type,parent_station",
+            "K1,春日,35.71,139.75,0,",
+            "K2,春日,35.71,139.75,0,",
+            "H1,白山,35.72,139.74,0,",
+        ),
+        "routes.txt": _csv(
+            "route_id,agency_id,route_short_name,route_long_name,route_type,route_color,route_text_color",
+            "R1,A,,三田線,1,0067B0,",
+        ),
+        "trips.txt": _csv(
+            "route_id,service_id,trip_id,trip_headsign,direction_id", "R1,DAILY,t1,西高島平,0", "R1,DAILY,t2,目黒,1"
+        ),
+        "calendar.txt": _csv(
+            "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date",
+            f"DAILY,1,1,1,1,1,1,1,{start},{end}",
+        ),
+        "stop_times.txt": _csv(
+            "trip_id,arrival_time,departure_time,stop_id,stop_sequence,pickup_type",
+            f"t1,{gtfs_time(4, zone)},{gtfs_time(4, zone)},K1,1,0",
+            f"t1,{gtfs_time(10, zone)},{gtfs_time(10, zone)},H1,2,0",
+            f"t2,{gtfs_time(6, zone)},{gtfs_time(6, zone)},K2,1,0",
+            f"t2,{gtfs_time(14, zone)},{gtfs_time(14, zone)},H1,2,0",
+        ),
+    }
+    if translations:
+        files["translations.txt"] = _csv(header, *rows)
+    return _zip(files)
+
+
+def _zip(files: dict[str, str]) -> bytes:
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:
         for name, content in files.items():

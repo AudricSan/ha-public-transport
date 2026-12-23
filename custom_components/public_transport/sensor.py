@@ -1,4 +1,5 @@
-"""Sensors: next departure at the stop (all followed lines) and next departure of each followed line."""
+"""Sensors: next departure at the stop (all followed lines) and next departure of each followed line; of a journey,
+its next departure and its arrival."""
 
 from __future__ import annotations
 
@@ -9,16 +10,19 @@ from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, Sen
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from . import entry_stop, is_mobility_entry
+from . import entry_stop, is_journey_entry, is_mobility_entry
 from .const import CONF_MAX_DEPARTURES, CONF_MOBILITY, CONF_MOBILITY_NAMES, DEFAULT_MAX_DEPARTURES
 from .coordinator import PublicTransportConfigEntry
-from .entity import PublicTransportEntity
+from .entity import JourneyEntity, PublicTransportEntity
 from .providers import Stop
 
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: PublicTransportConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
+    if is_journey_entry(entry):
+        async_add_entities([JourneySensor(entry), JourneyArrivalSensor(entry)])
+        return
     if is_mobility_entry(entry):
         # Stations alone: one sensor each, on the entry's own device.
         async_add_entities([MobilitySensor(entry, None, key) for key in entry.options.get(CONF_MOBILITY, [])])
@@ -68,7 +72,7 @@ class StopSensor(PublicTransportEntity, SensorEntity):
                 for line in lines
             ],
             "departures": [self.departure_dict(d) for d in departures],
-            "alerts": self.alert_dicts(coordinator.alerts_for(self.line_ids)),
+            "alerts": self.alert_dicts(self.visible_alerts(self.line_ids)),
             # Bike-share stations and park-and-rides followed with the stop (the card's "around the stop" strip).
             "nearby": [m.as_dict() for m in coordinator.mobility_for(list(self.entry.options.get(CONF_MOBILITY, [])))],
             # True while the last update failed and the departures are the ones of the update before.
@@ -112,7 +116,7 @@ class LineSensor(PublicTransportEntity, SensorEntity):
             "realtime": first.realtime if first else None,
             "delay": first.delay if first else None,
             "next_departures": [self.departure_dict(d) for d in departures[:3]],
-            "alerts": self.alert_dicts(self.coordinator.alerts_for([self.line_id])),
+            "alerts": self.alert_dicts(self.visible_alerts([self.line_id], lines_only=True)),
         }
 
 
@@ -153,3 +157,79 @@ class MobilitySensor(PublicTransportEntity, SensorEntity):
         data["network"] = self.coordinator.provider.network_name
         data["logo"] = self.coordinator.logo
         return data
+
+
+class JourneySensor(JourneyEntity, SensorEntity):
+    """Departure of the next journey; the coming journeys, lines and alerts as attributes.
+
+    It carries the attributes of a stop's sensor (`departures` lists each journey by its first train, towards the
+    arrival station), so the card shows it as it shows a stop.
+    """
+
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    # Lists that change at every update: kept out of the recorder.
+    _unrecorded_attributes = frozenset({"departures", "alerts", "lines", "journeys"})
+
+    def __init__(self, entry: PublicTransportConfigEntry) -> None:
+        super().__init__(entry, "next_journey")
+
+    @property
+    def native_value(self) -> datetime | None:
+        found = self.journeys
+        return found[0].departure if found else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        coordinator = self.coordinator
+        found = self.journeys
+        ids = [lid for lid in self.line_ids(found) if lid in coordinator.lines]
+        lines = [coordinator.lines[lid] for lid in ids]
+        names = coordinator.network_names
+        return {
+            "config_entry_id": self.entry.entry_id,
+            "provider": ", ".join(dict.fromkeys(p.id for p in coordinator.providers)),
+            "network": ", ".join(names.values()),
+            "networks": list(names.values()),
+            "logo": coordinator.logo,
+            "origin": coordinator.origin.name,
+            "destination": coordinator.destination.name,
+            # The card names a stop by this: the whole journey.
+            "stop_name": coordinator.title,
+            "mode": (lines[0].mode if lines else None) or "train",
+            "lines": [
+                {"id": lid, "name": line.short_name, "color": line.color, "text_color": line.text_color}
+                for lid, line in zip(ids, lines, strict=True)
+            ],
+            "departures": [self.departure_dict(journey) for journey in found],
+            "journeys": [self.journey_dict(journey) for journey in found],
+            "alerts": self.alert_dicts(found),
+            # True while the last update failed and the journeys are the ones of the update before.
+            "stale": coordinator.last_error is not None,
+            "last_error": str(coordinator.last_error) if coordinator.last_error else None,
+        }
+
+
+class JourneyArrivalSensor(JourneyEntity, SensorEntity):
+    """Arrival of the next journey."""
+
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    def __init__(self, entry: PublicTransportConfigEntry) -> None:
+        super().__init__(entry, "journey_arrival")
+
+    @property
+    def native_value(self) -> datetime | None:
+        found = self.journeys
+        return found[0].arrival if found else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        found = self.journeys
+        return {
+            "config_entry_id": self.entry.entry_id,
+            "origin": self.coordinator.origin.name,
+            "destination": self.coordinator.destination.name,
+            "departure": found[0].departure.isoformat() if found else None,
+            "duration": found[0].minutes if found else None,
+            "changes": found[0].changes if found else None,
+        }

@@ -6,13 +6,16 @@ import base64
 import re
 import unicodedata
 from abc import ABC, abstractmethod
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable, Collection, Iterable
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 import aiohttp
+
+if TYPE_CHECKING:
+    from .gtfs import GtfsNetwork
 
 Executor = Callable[..., Awaitable[Any]]
 
@@ -96,6 +99,10 @@ class Alert:
     start: datetime | None = None
     end: datetime | None = None
     url: str | None = None
+    # Where it comes from (the source's name, when an entry reads several) and whether the source is down, so that
+    # this is its last known state.
+    source: str = ""
+    stale: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         data = asdict(self)
@@ -152,6 +159,11 @@ class Provider(ABC):
     needs_network: ClassVar[bool] = False
     # The network also publishes bike-share stations and park-and-rides (`mobility`): the options offer them.
     has_mobility: ClassVar[bool] = False
+    # The networks of the provider can be combined into a journey from one station to another, changes included. Only
+    # a provider of GTFS networks (`GtfsProvider`) can, and a small network: the timetable of a national one is too big.
+    journeys: ClassVar[bool] = False
+    # Networks the provider ships itself: the config flow then offers them in a list instead of searching a catalogue.
+    networks: ClassVar[tuple[GtfsNetwork, ...]] = ()
 
     def __init__(
         self,
@@ -161,18 +173,31 @@ class Provider(ABC):
         network: dict[str, Any] | None = None,
         cache_dir: Path | None = None,
         executor: Executor | None = None,
+        language: str | None = None,
     ) -> None:
         self._session = session
         self.api_key = api_key or None
         self.network = network or {}
         self.cache_dir = cache_dir
         self._run = executor
+        # Home Assistant's language: only a provider whose data comes in several languages looks at it.
+        self.language = language
         self.network_name: str = self.name
 
     @property
     def key(self) -> str:
         """The network: one coordinator per key (a generic provider has one per network it serves)."""
         return self.id
+
+    @property
+    def attribution(self) -> str:
+        """The credit shown with the entities' data."""
+        return f"Data: {self.network_name} open data"
+
+    @classmethod
+    def network_needs_key(cls, network: GtfsNetwork) -> bool:
+        """Whether one of the provider's own networks answers nothing without the API key."""
+        return False
 
     async def _executor[T](self, func: Callable[..., T], *args: Any) -> T:
         """Blocking work (files) off the event loop: Home Assistant's executor, or inline in tests without one."""
@@ -182,6 +207,18 @@ class Provider(ABC):
 
     async def prepare(self) -> None:  # noqa: B027 — optional hook, nothing to do for most networks
         """Fetch what the stop search needs once (a generic provider downloads the network's timetable)."""
+
+    def journey_scope(  # noqa: B027 — optional hook, nothing to do for most networks
+        self, origin: Collection[str], destination: Collection[str], gateways: Collection[str]
+    ) -> None:
+        """A journey is planned between stops of this network (ids), whose timetable is read page by page: tell which
+        pages it needs. `origin` and `destination` are the stops of the journey's stations that belong to this network,
+        `gateways` the stops of it a walk away from a stop of another company (where the journey may change)."""
+
+    def sources(self) -> dict[str, Any]:
+        """What the network's files said of themselves when its timetable was made (dates, counts), for the
+        diagnostics; nothing for most networks."""
+        return {}
 
     def follow(self, stops: list[Stop]) -> None:  # noqa: B027 — optional hook, nothing to do for most networks
         """The stops the coordinator polls, told before each update (a generic provider indexes their timetable

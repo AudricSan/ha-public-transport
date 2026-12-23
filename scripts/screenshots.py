@@ -504,6 +504,60 @@ for _key, _net in NETWORKS.items():
         logo_file=_net["logo"],
     )
 
+
+def _map_answer():
+    """The answer of `public_transport/network_map`: an invented network of two lines, four trains on their way."""
+    now = int(NOW.timestamp())
+    names = ["Harbour", "Market", "Central", "Museum", "Park", "Airport", "Hill", "Library", "Stadium"]
+    places = [(0, 0), (1, 3), (0.5, 6), (1.5, 9), (1, 12), (-1, 14), (4, 4), (2.5, 5), (-2.5, 7.5)]
+    lines = {"A": ("#ee1d23", [0, 1, 2, 3, 4, 5]), "B": ("#00893e", [6, 7, 2, 8])}
+
+    def train(number, line, back, start, delay):
+        path = lines[line][1][::-1] if back else lines[line][1]
+        return {
+            "id": number,
+            "line": line,
+            "destination": names[path[-1]],
+            "number": None,
+            "delay": delay,
+            "realtime": True,
+            "calls": [[str(s), now + start + 180 * i, now + start + 180 * i + 30] for i, s in enumerate(path)],
+        }
+
+    return {
+        "available": True,
+        "now": now,
+        "window": 900,
+        "realtime": True,
+        "networks": [{"id": "n", "name": "Network"}],
+        "lines": [
+            {
+                "id": name,
+                "name": name,
+                "long_name": None,
+                "color": color,
+                "text_color": "#ffffff",
+                "mode": "metro",
+                "paths": [[str(s) for s in path]],
+                "shape": None,
+            }
+            for name, (color, path) in lines.items()
+        ],
+        "stations": [
+            {"id": str(i), "name": name, "lat": 48 + y / 100, "lon": 2 + x / 100}
+            for i, (name, (y, x)) in enumerate(zip(names, places, strict=True))
+        ],
+        "trains": [
+            train("1", "A", False, -290, 0),
+            train("2", "A", True, -120, 2),
+            train("3", "B", False, -260, 0),
+            train("4", "B", True, -80, 0),
+        ],
+        "unplaced": 0,
+        "limits": {"max_trains": 150, "trains_hidden": 0, "lines_hidden": 0},
+    }
+
+
 SHOTS = [
     # The full card on a bus stop: the banner (the bus idles at the stop, a disruption sign for its alert), the next departure, the following ones, folded alerts.
     {"file": "card", "theme": "light", "config": {"entities": ["sensor.star_republique_next_departure"]}},
@@ -567,6 +621,19 @@ SHOTS = [
                 "sensor.star_spaces_freville",
             ]
         },
+    },
+    # The network map: two lines, a dot for each train. No city beneath: its tiles come from a Home Assistant.
+    {
+        "file": "map-card",
+        "theme": "light",
+        "element": "public-transport-map-card",
+        "config": {"entity": "sensor.star_republique_metro_next_departure", "background": "none"},
+    },
+    {
+        "file": "map-card-dark",
+        "theme": "dark",
+        "element": "public-transport-map-card",
+        "config": {"entity": "sensor.star_republique_metro_next_departure", "background": "none"},
     },
     # The mini card: the banner tells the next departure of all its stops, then its approach bar.
     {
@@ -697,11 +764,11 @@ def mount(context, shot):
     page.add_script_tag(content=HA_ELEMENTS)
     page.add_script_tag(content=CARD_JS)
     page.evaluate(
-        """({config, states, element, open, refreshing, dark, nearby}) => {
+        """({config, states, element, open, refreshing, dark, nearby, map}) => {
           const el = document.createElement(element);
           el.setConfig({type: `custom:${element}`, ...config});
           el.hass = {states, language: "en", locale: {language: "en"}, themes: {darkMode: dark},
-                     callService: () => new Promise(() => {}), callWS: () => Promise.resolve({})};
+                     callService: () => new Promise(() => {}), callWS: () => Promise.resolve(map || {})};
           document.getElementById("root").appendChild(el);
           if (open) { for (const id of config.entities) el._open[id] = true; el._render(); }
           if (refreshing) { el._refreshing = true; el._render(); }
@@ -715,6 +782,7 @@ def mount(context, shot):
             "refreshing": shot.get("refreshing", False),
             "dark": shot["theme"] == "dark",
             "nearby": shot.get("nearby"),
+            "map": _map_answer() if shot.get("element") == "public-transport-map-card" else None,
         },
     )
     if shot.get("zoom"):

@@ -3,13 +3,13 @@
     "step": {
       "user": {
         "title": "Izberite omrežje",
-        "description": "Izberite prometno omrežje svojega postajališča. STAR deluje brez ključa. Île-de-France Mobilités (ključ PRIM), TCL (račun data.grandlyon.com, vpisan kot login:password) in CTS (žeton odprtih podatkov) zahtevajo brezplačen ključ. GTFS-RT pokriva vsa druga omrežja, ki objavljajo podatke v realnem času na transport.data.gouv.fr.",
+        "description": "Izberite prometno omrežje svojega postajališča. STAR deluje brez ključa. Île-de-France Mobilités (ključ PRIM), TCL (račun data.grandlyon.com, vpisan kot login:password) in CTS (žeton odprtih podatkov) zahtevajo brezplačen ključ. GTFS-RT pokriva vsa druga omrežja, ki objavljajo podatke v realnem času na transport.data.gouv.fr. ODPT pokriva vlake in podzemne železnice na Japonskem: Toei deluje brez ključa, drugi prevozniki zahtevajo brezplačen ključ ODPT. GTFS-JP zajema majhne železnice in tramvaje na Japonskem in ne zahteva ključa. Seibu (Japonska) nima odprtih podatkov: namesto njih se berejo njene uradne strani z vozni redi, ključ pa ni potreben. JR East, Osaka Metro in podzemna železnica v Kobeju (Japonska) delujejo enako, brez ključa. Subway open data pokriva podzemni železnici v Fukuoki in Nagoji na podlagi odprtih voznih redov obeh mest in ne zahteva ključa.",
         "data": {
           "provider": "Omrežje",
           "api_key": "API ključ (neobvezno)"
         },
         "data_description": {
-          "api_key": "Obvezen za Île-de-France Mobilités, TCL in CTS; neobvezen za STAR, kjer le poveča dnevno kvoto."
+          "api_key": "Obvezen za Île-de-France Mobilités, TCL in CTS ter za prevoznike ODPT razen Toei; neobvezen za STAR, kjer le poveča dnevno kvoto; GTFS-JP ga ne uporablja. Subway open data ga ne uporablja."
         }
       },
       "kind": {
@@ -32,6 +32,13 @@
         "description": "Omrežja, ki ustrezajo »{query}«. Vozni red omrežja se prenese enkrat na dan in shrani v Home Assistant.",
         "data": {
           "network": "Omrežje"
+        }
+      },
+      "operator": {
+        "title": "Izberite prevoznika",
+        "description": "Prevozniki ODPT razen Toei zahtevajo brezplačni ključ ODPT, vnesen v prvem koraku; Toei in omrežja GTFS-JP delujejo brez njega. Podzemni železnici v Fukuoki in Nagoji (Subway open data) delujeta brez ključa: njuna voznega reda sta odprti podatki obeh mest (CC BY). Vozni red prevoznika se prenese enkrat na dan in shrani v Home Assistant. Seibu nima odprtih podatkov: vaš Home Assistant bere njene strani z vozni redi z uradne spletne strani seibu.ekitan.com, eno za drugo, za zasebno uporabo vašega gospodinjstva. Prikazani so samo načrtovani časi, brez zamud. Ta integracija ni povezana s podjetjem Seibu. Enako velja za JR East (timetables.jreast.co.jp), Osaka Metro (kensaku.osakametro.co.jp) in podzemno železnico v Kobeju (kotsu.city.kobe.lg.jp): samo načrtovani časi, brani stran za stranjo; ta integracija ni povezana z nobenim od njih.",
+        "data": {
+          "network": "Prevoznik"
         }
       },
       "search": {
@@ -61,10 +68,54 @@
         "data": {
           "mobility": "Postaje"
         }
+      },
+      "scope": {
+        "title": "Kaj slediti?",
+        "description": "Sledite odhodom z ene postaje ali potovanju z ene postaje na drugo s prestopi, tudi med prevozniki.",
+        "menu_options": {
+          "station": "Odhodi s postaje",
+          "journey": "Potovanje med dvema postajama"
+        }
+      },
+      "journey": {
+        "title": "Prevozniki potovanja",
+        "description": "Izberite prevoznike, katerih vlake lahko potovanje uporabi, vključno s prestopi med njimi. Njihovi vozni redi se prenesejo enkrat na dan in shranijo v Home Assistant. Prevozniki ODPT z oznako (API key) zahtevajo brezplačni ključ ODPT, vnesen v prvem koraku; omrežja GTFS-JP ne zahtevajo nobenega. Podzemni železnici v Fukuoki in Nagoji (Subway open data) delujeta brez ključa: njuna voznega reda sta odprti podatki obeh mest (CC BY). Seibu nima odprtih podatkov: vaš Home Assistant bere njene strani z vozni redi z uradne spletne strani seibu.ekitan.com, eno za drugo, za zasebno uporabo vašega gospodinjstva. Prikazani so samo načrtovani časi, brez zamud. Ta integracija ni povezana s podjetjem Seibu. Enako velja za JR East (timetables.jreast.co.jp), Osaka Metro (kensaku.osakametro.co.jp) in podzemno železnico v Kobeju (kotsu.city.kobe.lg.jp): samo načrtovani časi, brani stran za stranjo; ta integracija ni povezana z nobenim od njih.",
+        "data": {
+          "companies": "Prevozniki"
+        }
+      },
+      "origin_search": {
+        "title": "Od kod?",
+        "description": "Vnesite del imena začetne postaje.",
+        "data": {
+          "query": "Ime postaje"
+        }
+      },
+      "origin": {
+        "title": "Izberite začetno postajo",
+        "description": "Postajališča z enakim imenom, ki so blizu skupaj, so ena postaja. Vsaka izbira navaja prevoznike in linije, ki jo oskrbujejo.",
+        "data": {
+          "station": "Postaja"
+        }
+      },
+      "destination_search": {
+        "title": "Kam?",
+        "description": "Vnesite del imena ciljne postaje z začetkom v {origin}.",
+        "data": {
+          "query": "Ime postaje"
+        }
+      },
+      "destination": {
+        "title": "Izberite ciljno postajo",
+        "description": "Potovanje iz {origin}. Postajališča z enakim imenom, ki so blizu skupaj, so ena postaja.",
+        "data": {
+          "station": "Postaja"
+        }
       }
     },
     "progress": {
-      "download": "Prenos in branje voznega reda {network}. Pri velikem omrežju lahko traja minuto."
+      "download": "Prenos in branje voznega reda {network}. Pri velikem omrežju lahko traja minuto.",
+      "pages": "Branje strani z vozni redi {network} z uradne spletne strani, ene za drugo. To lahko traja nekaj minut."
     },
     "error": {
       "invalid_auth": "API ključ je bil zavrnjen.",
@@ -73,14 +124,18 @@
       "no_line_selected": "Izberite vsaj eno linijo.",
       "api_key_required": "To omrežje zahteva ključ API.",
       "no_network_found": "Nobeno omrežje s podatki v realnem času ne ustreza temu imenu.",
-      "no_station_selected": "Izberite vsaj eno postajo."
+      "no_station_selected": "Izberite vsaj eno postajo.",
+      "no_company_selected": "Izberite vsaj enega prevoznika.",
+      "same_station": "Ciljna postaja se mora razlikovati od začetne.",
+      "no_journey": "Med tema postajama s temi prevozniki v enem dnevu ni bilo najti nobenega potovanja. Izberite drugi postaji ali prevoznike."
     },
     "abort": {
       "already_configured": "To postajališče se že spremlja.",
       "no_line": "Omrežje za to postajališče ne navaja nobene linije.",
       "cannot_connect": "Podatki omrežja niso dosegljivi. Poskusite znova pozneje.",
       "no_station": "Omrežje ne objavlja nobene postaje koles ali parkirišča P+R.",
-      "mobility_configured": "Postaje tega omrežja se že spremljajo: dodajte ali odstranite jih v možnostih tega vnosa."
+      "mobility_configured": "Postaje tega omrežja se že spremljajo: dodajte ali odstranite jih v možnostih tega vnosa.",
+      "journey_configured": "To potovanje se že spremlja s temi prevozniki. Povratek je ločeno potovanje."
     }
   },
   "options": {
@@ -92,13 +147,15 @@
           "scan_interval": "Interval posodabljanja",
           "max_departures": "Shranjeni odhodi",
           "api_key": "API ključ (neobvezno)",
-          "mobility": "Postaje koles in parkirišča P+R"
+          "mobility": "Postaje koles in parkirišča P+R",
+          "alert_sources": "Viri opozoril"
         },
         "data_description": {
           "scan_interval": "Vsa postajališča omrežja se posodobijo z eno zahtevo, v najkrajšem intervalu njegovih postajališč.",
           "max_departures": "Število prihodnjih odhodov v atributih senzorja postajališča, ki jih prikazuje kartica.",
           "api_key": "Pustite prazno za uporabo API-ja odprtih podatkov brez ključa (izpraznjeno polje odstrani ključ).",
-          "mobility": "Spremljano s postajališčem: kolesa in prosta stojala, prosta mesta. Najbližja najprej; vsako ima senzor in je prikazano na kartici."
+          "mobility": "Spremljano s postajališčem: kolesa in prosta stojala, prosta mesta. Najbližja najprej; vsako ima senzor in je prikazano na kartici.",
+          "alert_sources": "Od kod prihajajo opozorila te postaje. Omrežje: opozorila samega omrežja (privzeto). Če ne izberete ničesar, opozoril ni. Vsak drug vir nato zahteva svoje nastavitve."
         },
         "sections": {
           "pause": {
@@ -136,12 +193,102 @@
             }
           }
         }
+      },
+      "journey": {
+        "title": "Možnosti potovanja",
+        "data": {
+          "scan_interval": "Interval posodabljanja",
+          "max_departures": "Ohranjena potovanja",
+          "api_key": "API ključ (neobvezno)",
+          "alert_sources": "Viri opozoril"
+        },
+        "data_description": {
+          "scan_interval": "Vsaka posodobitev pridobi podatke omrežij v realnem času in znova poišče potovanja.",
+          "max_departures": "Število prihodnjih potovanj v atributih senzorja.",
+          "api_key": "Pustite prazno za uporabo API-ja odprtih podatkov brez ključa (izpraznjeno polje odstrani ključ).",
+          "alert_sources": "Od kod prihajajo opozorila te poti. Omrežje: opozorila omrežij, po katerih vozi (privzeto). Če ne izberete ničesar, opozoril ni. Vsak drug vir nato zahteva svoje nastavitve."
+        },
+        "sections": {
+          "pause": {
+            "name": "Premor posodobitev (izbirno)",
+            "data": {
+              "days": "Celi dnevi",
+              "start": "Začetek dnevnega premora",
+              "end": "Konec dnevnega premora",
+              "first": "Od (vključno)",
+              "last": "Do (vključno)"
+            }
+          }
+        }
+      },
+      "alert_ekispert": {
+        "title": "Opozorila Ekispert",
+        "description": "Prometne informacije Ekispert (駅すぱあと) zahtevajo plačljiv ključ: funkcija opozoril ni med brezplačnimi, brezplačni pogoji pa omejujejo uporabo na spletno stran ali podobno. Ena zahteva postreže vse vnose z istim ključem in vsaka se šteje v vašo kvoto. Ko je ključ vnesen, se prikaže seznam prog storitve (ena zahteva). Neprejeto opozorilo ne pomeni, da vlaki vozijo točno: informacija se oddaja od 15 minut zamude pri progah JR okoli Tokia, drugje od 30 minut.",
+        "data": {
+          "ekispert_key": "Ključ Ekispert",
+          "ekispert_lines": "Proge za spremljanje"
+        },
+        "data_description": {
+          "ekispert_key": "Nikoli se ne zapiše v dnevnike ali diagnostiko.",
+          "ekispert_lines": "Izberite s seznama ali vnesite kode prog."
+        }
+      },
+      "alert_navitime": {
+        "title": "Opozorila NAVITIME",
+        "description": "Prometne informacije NAVITIME se prodajajo po ponudbi (neposredna pogodba, ne prek RapidAPI). Njegov podpis ni objavljen: uporaben je le dostop, omejen z naslovom IP, brez podpisa, zato se ključ ne zahteva. Vnesite gostitelja in ID stranke iz svoje pogodbe ter povezave prog za spremljanje.",
+        "data": {
+          "navitime_host": "Gostitelj",
+          "navitime_cid": "ID stranke",
+          "navitime_links": "Povezave prog"
+        },
+        "data_description": {
+          "navitime_host": "Samo ime gostitelja, brez sheme in poti."
+        }
+      },
+      "alert_phone": {
+        "title": "Opozorila iz obvestil telefona",
+        "description": "Bere senzor »Last notification« aplikacije Home Assistant za Android (samo Android). Berejo se samo tukaj izbrane aplikacije: obvestilo druge aplikacije se prezre in se nikoli ne hrani ali beleži. Opozorilo traja izbrani čas ali se konča ob 平常運転, 運転再開 ali 平常.",
+        "data": {
+          "phone_entity": "Senzor »Last notification«",
+          "phone_apps": "Aplikacije (imena paketov)",
+          "phone_words": "Besede za progo",
+          "phone_duration": "Trajanje opozorila (minute)"
+        },
+        "data_description": {
+          "phone_apps": "Paket vsake aplikacije, kot v atributu package senzorja.",
+          "phone_words": "Eno pravilo na vrstico: Ime = beseda, beseda. Opozorilo se sproži, ko obvestilo izbrane aplikacije vsebuje eno od besed; ime, enako imenu spremljane proge, ga pripne na to progo."
+        }
+      },
+      "alert_schedule": {
+        "title": "Kdaj poizvedovati pri virih",
+        "description": "Viri, ki zahtevajo ključ, se poizvedujejo ob vsakem intervalu (vsaj 5 minut, privzeto 30), enkrat za vse vnose z istim ključem: vsak klic se šteje v kvoto ali se plača. Med premorom se nič ne pošilja. Pri poti spremljanje omeji zahteve na izbrane dneve in ure (ure lahko prečkajo polnoč): zunaj njih se ne sprašuje nič, ob odprtju pa se opravi eno preverjanje. Obvestila telefona prispejo sama.",
+        "data": {
+          "alert_interval": "Minute med zahtevami"
+        },
+        "sections": {
+          "watch": {
+            "name": "Spremljaj običajno pot (neobvezno)",
+            "data": {
+              "enabled": "Spremljaj",
+              "days": "Dnevi",
+              "start": "Začetek",
+              "end": "Konec"
+            }
+          }
+        }
       }
     },
     "error": {
       "no_line_selected": "Izberite vsaj eno linijo.",
       "no_station_selected": "Izberite vsaj eno postajo.",
-      "invalid_pause": "Preverite začetek in konec vsakega obdobja."
+      "invalid_pause": "Preverite začetek in konec vsakega obdobja.",
+      "ekispert_key_required": "Vnesite ključ Ekispert.",
+      "ekispert_lines_required": "Izberite vsaj eno progo.",
+      "ekispert_forbidden": "Ekispert je zavrnil ključ (HTTP 403): ključ je napačen ali funkcija opozoril ni del njegove pogodbe. Potreben je plačljiv ključ.",
+      "ekispert_unavailable": "Ekispert je trenutno nedosegljiv; kode prog je še vedno mogoče vnesti.",
+      "navitime_invalid": "Preverite gostitelja (samo ime), ID stranke in povezave prog.",
+      "phone_invalid": "Izberite senzor, vsaj eno aplikacijo in vsaj eno pravilo.",
+      "invalid_watch": "Preverite oba konca ur spremljanja."
     }
   },
   "device": {
@@ -162,6 +309,12 @@
       },
       "park_ride": {
         "name": "Prosta mesta: {name}"
+      },
+      "next_journey": {
+        "name": "Naslednje potovanje"
+      },
+      "journey_arrival": {
+        "name": "Prihod"
       }
     },
     "binary_sensor": {
@@ -200,6 +353,14 @@
         "5": "petek",
         "6": "sobota",
         "7": "nedelja"
+      }
+    },
+    "alert_sources": {
+      "options": {
+        "network": "Opozorila samega omrežja",
+        "ekispert": "Ekispert (plačljiv ključ)",
+        "navitime": "NAVITIME (neposredna pogodba)",
+        "phone": "Obvestila telefona (Android)"
       }
     }
   }

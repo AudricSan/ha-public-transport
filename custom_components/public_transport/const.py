@@ -25,6 +25,12 @@ CONF_MOBILITY: Final = "mobility"
 # An entry of bike-share stations and park-and-rides alone, with no stop (data `kind`): one per network.
 CONF_KIND: Final = "kind"
 KIND_MOBILITY: Final = "mobility"
+# An entry of a journey from a station to another, over the networks of the companies chosen (data `kind`): the
+# companies (provider id and network of each), and the stations (name and stops: network key and stop id).
+KIND_JOURNEY: Final = "journey"
+CONF_COMPANIES: Final = "companies"
+CONF_ORIGIN: Final = "origin"
+CONF_DESTINATION: Final = "destination"
 # Their names when they were chosen (sensor names, offline).
 CONF_MOBILITY_NAMES: Final = "mobility_names"
 # The options list the stations within this distance of the stop (metres), nearest first, and the followed ones.
@@ -37,6 +43,9 @@ DEFAULT_SCAN_INTERVAL: Final = 60
 MIN_SCAN_INTERVAL: Final = 30
 MAX_SCAN_INTERVAL: Final = 600
 DEFAULT_MAX_DEPARTURES: Final = 6
+# Journeys kept in the attributes of a journey entry (the option reuses CONF_MAX_DEPARTURES).
+DEFAULT_MAX_JOURNEYS: Final = 5
+MAX_JOURNEYS: Final = 10
 # Traffic alerts and line colors change rarely: fetched less often than the departures.
 # Some networks (e.g. SNCF) broadcast every regional disruption network-wide, with no line in the feed, so a
 # single stop would otherwise inherit hundreds of them. Line-scoped alerts are always kept; the network-wide
@@ -47,6 +56,40 @@ ALERTS_REFRESH: Final = timedelta(minutes=5)
 LINES_REFRESH: Final = timedelta(hours=24)
 # A departure stays listed this long after its time (the vehicle may still be at the stop).
 DEPARTED_GRACE: Final = timedelta(seconds=30)
+
+# Where an entry's alerts come from (option `alert_sources`: the list of sources ticked; absent in an older entry:
+# the network's own, as before; an empty list: none).
+CONF_ALERT_SOURCES: Final = "alert_sources"
+SOURCE_NETWORK: Final = "network"
+SOURCE_EKISPERT: Final = "ekispert"
+SOURCE_NAVITIME: Final = "navitime"
+SOURCE_PHONE: Final = "phone"
+ALERT_SOURCES: Final = (SOURCE_NETWORK, SOURCE_EKISPERT, SOURCE_NAVITIME, SOURCE_PHONE)
+DEFAULT_ALERT_SOURCES: Final = (SOURCE_NETWORK,)
+# The names an alert carries (`source` of the alert) for the sources that are not the network's own.
+SOURCE_NAMES: Final = {
+    SOURCE_EKISPERT: "Ekispert",
+    SOURCE_NAVITIME: "NAVITIME",
+    SOURCE_PHONE: "Phone notification",
+}
+CONF_EKISPERT_KEY: Final = "ekispert_key"
+CONF_EKISPERT_LINES: Final = "ekispert_lines"
+CONF_NAVITIME_HOST: Final = "navitime_host"
+CONF_NAVITIME_CID: Final = "navitime_cid"
+CONF_NAVITIME_LINKS: Final = "navitime_links"
+CONF_PHONE_ENTITY: Final = "phone_entity"
+CONF_PHONE_APPS: Final = "phone_apps"
+CONF_PHONE_WORDS: Final = "phone_words"
+CONF_PHONE_DURATION: Final = "phone_duration"
+CONF_ALERT_INTERVAL: Final = "alert_interval"
+CONF_WATCH: Final = "watch"
+# Every secret an entry may hold, hidden from the diagnostics.
+SECRET_KEYS: Final = frozenset({CONF_EKISPERT_KEY, CONF_NAVITIME_CID})
+# Minutes between two requests of a source that needs a key: every call counts in a quota, or is paid.
+DEFAULT_ALERT_INTERVAL: Final = 30
+MIN_ALERT_INTERVAL: Final = 5
+MAX_ALERT_INTERVAL: Final = 240
+DEFAULT_PHONE_DURATION: Final = 120
 
 SERVICE_REFRESH: Final = "refresh"
 ATTR_CONFIG_ENTRY_ID: Final = "config_entry_id"

@@ -3,13 +3,13 @@
     "step": {
       "user": {
         "title": "Vyberte síť",
-        "description": "Vyberte dopravní síť své zastávky. STAR funguje bez klíče. Île-de-France Mobilités (klíč PRIM), TCL (účet data.grandlyon.com, zadaný jako login:password) a CTS (token open data) vyžadují bezplatný klíč. GTFS-RT pokrývá všechny ostatní sítě, které zveřejňují data v reálném čase na transport.data.gouv.fr.",
+        "description": "Vyberte dopravní síť své zastávky. STAR funguje bez klíče. Île-de-France Mobilités (klíč PRIM), TCL (účet data.grandlyon.com, zadaný jako login:password) a CTS (token open data) vyžadují bezplatný klíč. GTFS-RT pokrývá všechny ostatní sítě, které zveřejňují data v reálném čase na transport.data.gouv.fr. ODPT pokrývá vlaky a metro v Japonsku: Toei funguje bez klíče, ostatní dopravci vyžadují bezplatný klíč ODPT. GTFS-JP pokrývá malé železnice a tramvaje v Japonsku a nevyžaduje klíč. Seibu (Japonsko) nemá otevřená data: místo nich se čtou její oficiální stránky s jízdními řády a klíč není potřeba. JR East, Osaka Metro a metro v Kóbe (Japonsko) fungují stejně, bez klíče. Subway open data pokrývá metra ve Fukuoce a Nagoji na základě otevřených jízdních řádů obou měst a nevyžaduje klíč.",
         "data": {
           "provider": "Síť",
           "api_key": "API klíč (volitelný)"
         },
         "data_description": {
-          "api_key": "Povinný pro Île-de-France Mobilités, TCL a CTS; volitelný pro STAR, kde jen zvyšuje denní kvótu."
+          "api_key": "Povinný pro Île-de-France Mobilités, TCL a CTS i pro provozovatele ODPT kromě Toei; volitelný pro STAR, kde jen zvyšuje denní kvótu; GTFS-JP jej nepoužívá. Subway open data jej nepoužívá."
         }
       },
       "kind": {
@@ -32,6 +32,13 @@
         "description": "Sítě odpovídající „{query}“. Jízdní řád sítě se stahuje jednou denně a uchovává v Home Assistant.",
         "data": {
           "network": "Síť"
+        }
+      },
+      "operator": {
+        "title": "Vyberte dopravce",
+        "description": "Provozovatelé ODPT kromě Toei vyžadují bezplatný klíč ODPT zadaný v prvním kroku; Toei a sítě GTFS-JP fungují bez něj. Metra ve Fukuoce a Nagoji (Subway open data) fungují bez klíče: jejich jízdní řády jsou otevřená data obou měst (CC BY). Jízdní řád dopravce se stahuje jednou denně a uchovává v Home Assistant. Seibu nemá otevřená data: váš Home Assistant čte její stránky s jízdními řády z oficiálního webu seibu.ekitan.com, vždy jednu stránku, pro soukromé použití vaší domácnosti. Zobrazují se jen plánované časy, bez zpoždění. Tato integrace není se Seibu nijak spojena. Totéž platí pro JR East (timetables.jreast.co.jp), Osaka Metro (kensaku.osakametro.co.jp) a metro v Kóbe (kotsu.city.kobe.lg.jp): jen plánované časy, čtené stránku po stránce; integrace není s žádnou z těchto společností spojena.",
+        "data": {
+          "network": "Dopravce"
         }
       },
       "search": {
@@ -61,10 +68,54 @@
         "data": {
           "mobility": "Stanice"
         }
+      },
+      "scope": {
+        "title": "Co sledovat?",
+        "description": "Sledujte odjezdy z jedné stanice nebo cestu z jedné stanice do druhé s přestupy, i mezi společnostmi.",
+        "menu_options": {
+          "station": "Odjezdy ze stanice",
+          "journey": "Cesta mezi dvěma stanicemi"
+        }
+      },
+      "journey": {
+        "title": "Společnosti cesty",
+        "description": "Vyberte společnosti, jejichž vlaky může cesta použít, včetně přestupů mezi nimi. Jejich jízdní řády se stahují jednou denně a ukládají se v Home Assistant. Provozovatelé ODPT označení (API key) vyžadují bezplatný klíč ODPT zadaný v prvním kroku; sítě GTFS-JP žádný nevyžadují. Metra ve Fukuoce a Nagoji (Subway open data) fungují bez klíče: jejich jízdní řády jsou otevřená data obou měst (CC BY). Seibu nemá otevřená data: váš Home Assistant čte její stránky s jízdními řády z oficiálního webu seibu.ekitan.com, vždy jednu stránku, pro soukromé použití vaší domácnosti. Zobrazují se jen plánované časy, bez zpoždění. Tato integrace není se Seibu nijak spojena. Totéž platí pro JR East (timetables.jreast.co.jp), Osaka Metro (kensaku.osakametro.co.jp) a metro v Kóbe (kotsu.city.kobe.lg.jp): jen plánované časy, čtené stránku po stránce; integrace není s žádnou z těchto společností spojena.",
+        "data": {
+          "companies": "Společnosti"
+        }
+      },
+      "origin_search": {
+        "title": "Odkud?",
+        "description": "Zadejte část názvu výchozí stanice.",
+        "data": {
+          "query": "Název stanice"
+        }
+      },
+      "origin": {
+        "title": "Vyberte výchozí stanici",
+        "description": "Zastávky se stejným názvem blízko sebe tvoří jednu stanici. Každá volba uvádí společnosti a linky, které ji obsluhují.",
+        "data": {
+          "station": "Stanice"
+        }
+      },
+      "destination_search": {
+        "title": "Kam?",
+        "description": "Zadejte část názvu cílové stanice z {origin}.",
+        "data": {
+          "query": "Název stanice"
+        }
+      },
+      "destination": {
+        "title": "Vyberte cílovou stanici",
+        "description": "Cesta z {origin}. Zastávky se stejným názvem blízko sebe tvoří jednu stanici.",
+        "data": {
+          "station": "Stanice"
+        }
       }
     },
     "progress": {
-      "download": "Stahování a čtení jízdního řádu {network}. U velké sítě to může trvat minutu."
+      "download": "Stahování a čtení jízdního řádu {network}. U velké sítě to může trvat minutu.",
+      "pages": "Čtení stránek s jízdními řády {network} z oficiálního webu, vždy jedné stránky. Může to trvat několik minut."
     },
     "error": {
       "invalid_auth": "API klíč byl odmítnut.",
@@ -73,14 +124,18 @@
       "no_line_selected": "Vyberte alespoň jednu linku.",
       "api_key_required": "Tato síť vyžaduje klíč API.",
       "no_network_found": "Žádná síť s daty v reálném čase neodpovídá tomuto názvu.",
-      "no_station_selected": "Vyberte alespoň jednu stanici."
+      "no_station_selected": "Vyberte alespoň jednu stanici.",
+      "no_company_selected": "Vyberte alespoň jednu společnost.",
+      "same_station": "Cílová stanice se musí lišit od výchozí.",
+      "no_journey": "Mezi těmito stanicemi se s těmito společnostmi během dne nenašla žádná cesta. Vyberte jiné stanice nebo společnosti."
     },
     "abort": {
       "already_configured": "Tato zastávka je již sledována.",
       "no_line": "Síť pro tuto zastávku neuvádí žádnou linku.",
       "cannot_connect": "Data sítě nejsou dostupná. Zkuste to později.",
       "no_station": "Síť nezveřejňuje žádnou stanici kol ani parkoviště P+R.",
-      "mobility_configured": "Stanice této sítě se už sledují: přidejte je nebo odeberte v možnostech této položky."
+      "mobility_configured": "Stanice této sítě se už sledují: přidejte je nebo odeberte v možnostech této položky.",
+      "journey_configured": "Tato cesta se již sleduje s těmito společnostmi. Zpáteční cesta je samostatná."
     }
   },
   "options": {
@@ -92,13 +147,15 @@
           "scan_interval": "Interval aktualizace",
           "max_departures": "Uchované odjezdy",
           "api_key": "API klíč (volitelný)",
-          "mobility": "Stanice kol a parkoviště P+R"
+          "mobility": "Stanice kol a parkoviště P+R",
+          "alert_sources": "Zdroje upozornění"
         },
         "data_description": {
           "scan_interval": "Všechny zastávky sítě se aktualizují jedním požadavkem, v nejkratším intervalu jejích zastávek.",
           "max_departures": "Počet nejbližších odjezdů v atributech senzoru zastávky, které zobrazuje karta.",
           "api_key": "Ponechte prázdné pro použití API otevřených dat bez klíče (vyprázdněné pole klíč odstraní).",
-          "mobility": "Sledované se zastávkou: kola a volné stojany, volná místa. Nejbližší nejdříve; každé má senzor a zobrazí se na kartě."
+          "mobility": "Sledované se zastávkou: kola a volné stojany, volná místa. Nejbližší nejdříve; každé má senzor a zobrazí se na kartě.",
+          "alert_sources": "Odkud přicházejí upozornění této zastávky. Síť: upozornění samotné sítě (výchozí). Pokud nevyberete nic, upozornění nejsou. Každý další zdroj si poté vyžádá vlastní nastavení."
         },
         "sections": {
           "pause": {
@@ -136,12 +193,102 @@
             }
           }
         }
+      },
+      "journey": {
+        "title": "Možnosti cesty",
+        "data": {
+          "scan_interval": "Interval aktualizace",
+          "max_departures": "Uchované cesty",
+          "api_key": "API klíč (volitelný)",
+          "alert_sources": "Zdroje upozornění"
+        },
+        "data_description": {
+          "scan_interval": "Každá aktualizace načte data sítí v reálném čase a znovu vyhledá cesty.",
+          "max_departures": "Počet nejbližších cest v atributech senzoru.",
+          "api_key": "Ponechte prázdné pro použití API otevřených dat bez klíče (vyprázdněné pole klíč odstraní).",
+          "alert_sources": "Odkud přicházejí upozornění této cesty. Síť: upozornění sítí, kterými jede (výchozí). Pokud nevyberete nic, upozornění nejsou. Každý další zdroj si poté vyžádá vlastní nastavení."
+        },
+        "sections": {
+          "pause": {
+            "name": "Pozastavit aktualizace (volitelné)",
+            "data": {
+              "days": "Celé dny",
+              "start": "Začátek denní pauzy",
+              "end": "Konec denní pauzy",
+              "first": "Od (včetně)",
+              "last": "Do (včetně)"
+            }
+          }
+        }
+      },
+      "alert_ekispert": {
+        "title": "Upozornění Ekispert",
+        "description": "Dopravní informace Ekispert (駅すぱあと) vyžadují placený klíč: funkce upozornění nepatří mezi bezplatné a bezplatné podmínky omezují použití na webovou stránku nebo podobné. Jeden požadavek obslouží všechny záznamy se stejným klíčem a každý se počítá do vaší kvóty. Po zadání klíče se zobrazí seznam linek služby (jeden požadavek). Žádné přijaté upozornění neznamená, že vlaky jedou včas: informace se vysílá od 15 minut zpoždění u linek JR kolem Tokia, jinde od 30 minut.",
+        "data": {
+          "ekispert_key": "Klíč Ekispert",
+          "ekispert_lines": "Linky ke sledování"
+        },
+        "data_description": {
+          "ekispert_key": "Nikdy se nezapisuje do záznamů ani diagnostiky.",
+          "ekispert_lines": "Vyberte ze seznamu nebo zadejte kódy linek."
+        }
+      },
+      "alert_navitime": {
+        "title": "Upozornění NAVITIME",
+        "description": "Dopravní informace NAVITIME se prodávají na nabídku (přímá smlouva, ne přes RapidAPI). Jeho podpis není zveřejněn: použít lze jen přístup omezený podle IP adresy, bez podpisu, proto se klíč nevyžaduje. Zadejte hostitele a identifikátor klienta ze své smlouvy a odkazy linek ke sledování.",
+        "data": {
+          "navitime_host": "Hostitel",
+          "navitime_cid": "Identifikátor klienta",
+          "navitime_links": "Odkazy linek"
+        },
+        "data_description": {
+          "navitime_host": "Jen název hostitele, bez schématu a cesty."
+        }
+      },
+      "alert_phone": {
+        "title": "Upozornění z oznámení telefonu",
+        "description": "Čte senzor „Last notification“ aplikace Home Assistant pro Android (jen Android). Čtou se jen zde vybrané aplikace: oznámení jiné aplikace se ignoruje a nikdy se neuchovává ani nezaznamenává. Upozornění trvá zvolenou dobu nebo skončí při 平常運転, 運転再開 nebo 平常.",
+        "data": {
+          "phone_entity": "Senzor „Last notification“",
+          "phone_apps": "Aplikace (názvy balíčků)",
+          "phone_words": "Slova pro linku",
+          "phone_duration": "Délka upozornění (minuty)"
+        },
+        "data_description": {
+          "phone_apps": "Balíček každé aplikace, jako v atributu package senzoru.",
+          "phone_words": "Jedno pravidlo na řádek: Název = slovo, slovo. Upozornění se vyvolá, když oznámení vybrané aplikace obsahuje jedno ze slov; název shodný s názvem sledované linky ho přiřadí k této lince."
+        }
+      },
+      "alert_schedule": {
+        "title": "Kdy se dotazovat zdrojů",
+        "description": "Zdroje vyžadující klíč se dotazují v každém intervalu (alespoň 5 minut, výchozí 30), jednou pro všechny záznamy se stejným klíčem: každé volání se počítá do kvóty nebo je placené. Během pauzy se nic neodesílá. U cesty sledování omezuje požadavky na vybrané dny a hodiny (hodiny mohou přecházet přes půlnoc): mimo ně se nic nedotazuje a při otevření se provede jedna kontrola. Oznámení telefonu přicházejí sama.",
+        "data": {
+          "alert_interval": "Minuty mezi požadavky"
+        },
+        "sections": {
+          "watch": {
+            "name": "Sledovat obvyklou cestu (volitelné)",
+            "data": {
+              "enabled": "Sledovat",
+              "days": "Dny",
+              "start": "Začátek",
+              "end": "Konec"
+            }
+          }
+        }
       }
     },
     "error": {
       "no_line_selected": "Vyberte alespoň jednu linku.",
       "no_station_selected": "Vyberte alespoň jednu stanici.",
-      "invalid_pause": "Zkontrolujte obě hranice každého intervalu."
+      "invalid_pause": "Zkontrolujte obě hranice každého intervalu.",
+      "ekispert_key_required": "Zadejte klíč Ekispert.",
+      "ekispert_lines_required": "Vyberte alespoň jednu linku.",
+      "ekispert_forbidden": "Ekispert odmítl klíč (HTTP 403): klíč je chybný, nebo funkce upozornění není součástí jeho smlouvy. Je potřeba placený klíč.",
+      "ekispert_unavailable": "Ekispert je nyní nedostupný; kódy linek lze stále zadat.",
+      "navitime_invalid": "Zkontrolujte hostitele (jen název), identifikátor klienta a odkazy linek.",
+      "phone_invalid": "Vyberte senzor, alespoň jednu aplikaci a alespoň jedno pravidlo.",
+      "invalid_watch": "Zkontrolujte oba konce hodin sledování."
     }
   },
   "device": {
@@ -162,6 +309,12 @@
       },
       "park_ride": {
         "name": "Volná místa: {name}"
+      },
+      "next_journey": {
+        "name": "Nejbližší cesta"
+      },
+      "journey_arrival": {
+        "name": "Příjezd"
       }
     },
     "binary_sensor": {
@@ -200,6 +353,14 @@
         "5": "pátek",
         "6": "sobota",
         "7": "neděle"
+      }
+    },
+    "alert_sources": {
+      "options": {
+        "network": "Upozornění samotné sítě",
+        "ekispert": "Ekispert (placený klíč)",
+        "navitime": "NAVITIME (přímá smlouva)",
+        "phone": "Oznámení telefonu (Android)"
       }
     }
   }

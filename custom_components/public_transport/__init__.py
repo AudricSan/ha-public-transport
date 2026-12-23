@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib
 import logging
 from collections.abc import Callable, Coroutine
+from datetime import datetime
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -20,13 +22,21 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.typing import ConfigType
 
+from . import journeys, network_map
+from .alerts.common import watching
+from .alerts.config import AlertConfig
+from .alerts.hub import Registration, async_get_hub
 from .const import (
     ATTR_CONFIG_ENTRY_ID,
     CARD_FILENAME,
+    CONF_COMPANIES,
+    CONF_DESTINATION,
     CONF_KIND,
+    CONF_LINES,
     CONF_MOBILITY,
     CONF_MODE,
     CONF_NETWORK,
+    CONF_ORIGIN,
     CONF_PAUSE,
     CONF_PROVIDER,
     CONF_SCAN_INTERVAL,
@@ -36,11 +46,13 @@ from .const import (
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     FRONTEND_URL,
+    KIND_JOURNEY,
     KIND_MOBILITY,
     LOGOS_DIR,
     SERVICE_REFRESH,
 )
-from .coordinator import NetworkCoordinator, PublicTransportConfigEntry
+from .coordinator import JourneyCoordinator, NetworkCoordinator, PublicTransportConfigEntry, paused
+from .journeys import Place
 from .providers import GtfsProvider, ProviderError, Stop, create_provider
 from .providers.base import tidy_name
 
@@ -57,6 +69,18 @@ REFRESH_SCHEMA = vol.Schema({vol.Optional(ATTR_CONFIG_ENTRY_ID): cv.string})
 def is_mobility_entry(entry: PublicTransportConfigEntry) -> bool:
     """An entry of bike-share stations and park-and-rides alone, with no stop."""
     return entry.data.get(CONF_KIND) == KIND_MOBILITY
+
+
+def is_journey_entry(entry: PublicTransportConfigEntry) -> bool:
+    """An entry of a journey from a station to another, over the networks of several companies: no stop, and no
+    network of its own (its companies' networks are in its data, never under `network`)."""
+    return entry.data.get(CONF_KIND) == KIND_JOURNEY
+
+
+def entry_place(entry: PublicTransportConfigEntry, key: str) -> Place:
+    """The station a journey entry starts from (CONF_ORIGIN) or ends at (CONF_DESTINATION)."""
+    place = entry.data[key]
+    return Place(name=place["name"], stops=tuple((network, stop) for network, stop in place["stops"]))
 
 
 def entry_stop(entry: PublicTransportConfigEntry) -> Stop:
@@ -82,11 +106,12 @@ def network_key(data: dict[str, Any]) -> str:
 
 
 def provider_options(hass: HomeAssistant, network: dict[str, Any] | None) -> dict[str, Any]:
-    """What a provider needs from Home Assistant: its network, a cache folder and the executor."""
+    """What a provider needs from Home Assistant: its network, a cache folder, the executor and the language."""
     return {
         "network": network,
         "cache_dir": Path(hass.config.path(".storage", DOMAIN)),
         "executor": hass.async_add_executor_job,
+        "language": hass.config.language,
     }
 
 
@@ -95,7 +120,9 @@ def entry_api_key(entry: PublicTransportConfigEntry) -> str | None:
 
 
 def _network_api_key(hass: HomeAssistant, entry: PublicTransportConfigEntry) -> str | None:
-    """The key of this stop, else the key of another stop of the same network: one key serves the network."""
+    """The key of this stop, else the key of another stop of the same network: one key serves the network.
+
+    A journey entry has no provider of its own (`CONF_PROVIDER`): it is never another stop of a network."""
     key = network_key(entry.data)
     others = [
         e
@@ -106,9 +133,10 @@ def _network_api_key(hass: HomeAssistant, entry: PublicTransportConfigEntry) -> 
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Serve the Lovelace card and register the refresh action once."""
+    """Serve the Lovelace card, and register the refresh action and the map's command once."""
     await hass.http.async_register_static_paths([StaticPathConfig(FRONTEND_URL, str(CARD_PATH.parent), True)])
     await _async_register_card(hass)
+    network_map.async_setup(hass)
 
     async def refresh(call: ServiceCall) -> None:
         coordinators = _coordinators(hass, call.data.get(ATTR_CONFIG_ENTRY_ID))
@@ -194,7 +222,64 @@ def _lovelace_resources(lovelace: Any) -> tuple[Any, str]:
     )
 
 
+def _async_setup_alerts(hass: HomeAssistant, entry: PublicTransportConfigEntry) -> None:
+    """The sources of alerts other than the network's that the entry ticked: read by the hub (one request for all the
+    entries sharing a key), and let go when the entry is unloaded. An entry that ticked none of them is not in it."""
+    config = AlertConfig.from_options(entry.options)
+    if not config.extra:
+        return
+
+    def active(now: datetime) -> bool:
+        return not paused(entry.options.get(CONF_PAUSE, {}), now) and watching(config.watch, now)
+
+    names: dict[str, str] = entry.data.get("line_names", {})
+    followed = {names[line_id]: line_id for line_id in entry.options.get(CONF_LINES, []) if line_id in names}
+    hub = async_get_hub(hass)
+    hub.register(
+        Registration(
+            entry.entry_id,
+            config,
+            active,
+            lines=followed,
+        )
+    )
+    entry.async_on_unload(partial(hub.unregister, entry.entry_id))
+
+
+async def _async_setup_journey(hass: HomeAssistant, entry: PublicTransportConfigEntry) -> bool:
+    """A journey: one coordinator of its own over the providers of its companies (never in hass.data[DOMAIN], which
+    holds the coordinators of networks)."""
+    api_key = entry_api_key(entry)
+    providers: list[GtfsProvider] = []
+    for company in entry.data[CONF_COMPANIES]:
+        try:
+            provider = create_provider(
+                company[CONF_PROVIDER],
+                async_get_clientsession(hass),
+                api_key,
+                **provider_options(hass, company[CONF_NETWORK]),
+            )
+        except ProviderError as err:
+            raise ConfigEntryNotReady(str(err)) from err
+        if not isinstance(provider, GtfsProvider):
+            raise ConfigEntryNotReady(f"{provider.network_name} cannot be used for a journey")
+        providers.append(provider)
+    coordinator = JourneyCoordinator(
+        hass, entry, providers, entry_place(entry, CONF_ORIGIN), entry_place(entry, CONF_DESTINATION)
+    )
+    if len(providers) == 1:
+        coordinator.logo = await hass.async_add_executor_job(_logo_url, providers[0].key)
+    entry.runtime_data = coordinator
+    _async_setup_alerts(hass, entry)
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    coordinator.async_load_first()
+    entry.async_on_unload(entry.add_update_listener(_async_reload))
+    return True
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: PublicTransportConfigEntry) -> bool:
+    if is_journey_entry(entry):
+        return await _async_setup_journey(hass, entry)
     coordinators: dict[str, NetworkCoordinator] = hass.data.setdefault(DOMAIN, {})
     key = network_key(entry.data)
     api_key = _network_api_key(hass, entry)
@@ -223,6 +308,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: PublicTransportConfigEnt
         coordinator.add_stop(entry.entry_id, entry_stop(entry), interval, mobility)
     coordinator.set_pause(entry.entry_id, entry.options.get(CONF_PAUSE, {}))
     entry.runtime_data = coordinator
+    if not is_mobility_entry(entry):
+        _async_setup_alerts(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     # The first entry of a network, or a stop the last update did not ask for: fetch it in the background, once
     # the other stops of the network starting with it have joined (a single reading of the timetable for all).
@@ -237,9 +324,24 @@ async def async_setup_entry(hass: HomeAssistant, entry: PublicTransportConfigEnt
 
 async def async_unload_entry(hass: HomeAssistant, entry: PublicTransportConfigEntry) -> bool:
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
-    if unloaded:
+    if unloaded and is_journey_entry(entry):
+        # Its coordinator is shut down with the entry; the networks no other journey uses are let go.
+        others = {
+            key
+            for other in hass.config_entries.async_entries(DOMAIN)
+            if other.entry_id != entry.entry_id and other.state is ConfigEntryState.LOADED and is_journey_entry(other)
+            for key in _company_keys(other)
+        }
+        for key in _company_keys(entry) - others:
+            journeys.forget(key)
+    elif unloaded:
         _release(hass, entry)
     return unloaded
+
+
+def _company_keys(entry: PublicTransportConfigEntry) -> set[str]:
+    """The network keys of a journey entry's companies (the provider's id and the network's)."""
+    return {f"{company[CONF_PROVIDER]}:{company[CONF_NETWORK]['id']}" for company in entry.data[CONF_COMPANIES]}
 
 
 def _starting_stops(hass: HomeAssistant, entry: PublicTransportConfigEntry, key: str) -> bool:
@@ -252,6 +354,7 @@ def _starting_stops(hass: HomeAssistant, entry: PublicTransportConfigEntry, key:
         other.entry_id in starting
         and other.entry_id != entry.entry_id
         and other.entry_id not in joined
+        # A journey has no provider of its own: it never joins a network's coordinator.
         and other.data.get(CONF_PROVIDER)
         and network_key(other.data) == key
         for other in hass.config_entries.async_entries(DOMAIN)
@@ -289,7 +392,7 @@ async def _async_reload(hass: HomeAssistant, entry: PublicTransportConfigEntry) 
     await hass.config_entries.async_reload(entry.entry_id)
 
 
-def _coordinators(hass: HomeAssistant, entry_id: str | None) -> list[NetworkCoordinator]:
+def _coordinators(hass: HomeAssistant, entry_id: str | None) -> list[NetworkCoordinator | JourneyCoordinator]:
     entries = [e for e in hass.config_entries.async_entries(DOMAIN) if e.state is ConfigEntryState.LOADED]
     if entry_id:
         entries = [e for e in entries if e.entry_id == entry_id]

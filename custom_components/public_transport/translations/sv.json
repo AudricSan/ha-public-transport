@@ -3,13 +3,13 @@
     "step": {
       "user": {
         "title": "Välj ett nätverk",
-        "description": "Välj trafiknätet för din hållplats. STAR fungerar utan nyckel. Île-de-France Mobilités (PRIM-nyckel), TCL (konto på data.grandlyon.com, angivet som login:password) och CTS (open data-token) kräver en gratis nyckel. GTFS-RT täcker alla andra nät som publicerar realtidsdata på transport.data.gouv.fr.",
+        "description": "Välj trafiknätet för din hållplats. STAR fungerar utan nyckel. Île-de-France Mobilités (PRIM-nyckel), TCL (konto på data.grandlyon.com, angivet som login:password) och CTS (open data-token) kräver en gratis nyckel. GTFS-RT täcker alla andra nät som publicerar realtidsdata på transport.data.gouv.fr. ODPT täcker tåg och tunnelbanor i Japan: Toei fungerar utan nyckel, de andra operatörerna kräver en gratis ODPT-nyckel. GTFS-JP täcker små tåg och spårvagnar i Japan och kräver ingen nyckel. Seibu (Japan) har inga öppna data: i stället läses dess officiella tidtabellssidor, och ingen nyckel behövs. JR East, Osaka Metro och Kobes tunnelbana (Japan) fungerar på samma sätt, utan nyckel. Subway open data täcker tunnelbanorna i Fukuoka och Nagoya utifrån de två städernas öppna tidtabeller och kräver ingen nyckel.",
         "data": {
           "provider": "Nätverk",
           "api_key": "API-nyckel (valfri)"
         },
         "data_description": {
-          "api_key": "Krävs för Île-de-France Mobilités, TCL och CTS; valfri för STAR, där den bara höjer dagskvoten."
+          "api_key": "Krävs för Île-de-France Mobilités, TCL och CTS samt för ODPT-operatörerna utom Toei; valfri för STAR, där den bara höjer dagskvoten; används inte av GTFS-JP. Används inte av Subway open data."
         }
       },
       "kind": {
@@ -32,6 +32,13 @@
         "description": "Nät som matchar ”{query}”. Nätets tidtabell hämtas en gång om dagen och sparas i Home Assistant.",
         "data": {
           "network": "Nät"
+        }
+      },
+      "operator": {
+        "title": "Välj operatör",
+        "description": "ODPT-operatörerna utom Toei kräver den kostnadsfria ODPT-nyckeln som anges i det första steget; Toei och GTFS-JP-näten fungerar utan. Tunnelbanorna i Fukuoka och Nagoya (Subway open data) fungerar utan nyckel: deras tidtabeller är de två städernas öppna data (CC BY). Operatörens tidtabell hämtas en gång om dagen och sparas i Home Assistant. Seibu har inga öppna data: din Home Assistant läser dess tidtabellssidor från den officiella webbplatsen seibu.ekitan.com, en sida i taget, för hushållets privata bruk. Bara de planerade tiderna visas, utan förseningar. Den här integrationen har ingen koppling till Seibu. Detsamma gäller JR East (timetables.jreast.co.jp), Osaka Metro (kensaku.osakametro.co.jp) och Kobes tunnelbana (kotsu.city.kobe.lg.jp): bara planerade tider, lästa sida för sida; integrationen har ingen koppling till något av dem.",
+        "data": {
+          "network": "Operatör"
         }
       },
       "search": {
@@ -61,10 +68,54 @@
         "data": {
           "mobility": "Stationer"
         }
+      },
+      "scope": {
+        "title": "Vad vill du följa?",
+        "description": "Följ avgångarna från en station, eller en resa från en station till en annan med sina byten, även mellan bolag.",
+        "menu_options": {
+          "station": "Avgångar från en station",
+          "journey": "En resa mellan två stationer"
+        }
+      },
+      "journey": {
+        "title": "Resans bolag",
+        "description": "Välj de bolag vars tåg resan får använda, inklusive byten mellan dem. Deras tidtabeller hämtas en gång per dygn och sparas i Home Assistant. ODPT-operatörerna markerade med (API key) kräver den kostnadsfria ODPT-nyckeln från det första steget; GTFS-JP-näten kräver ingen. Tunnelbanorna i Fukuoka och Nagoya (Subway open data) fungerar utan nyckel: deras tidtabeller är de två städernas öppna data (CC BY). Seibu har inga öppna data: din Home Assistant läser dess tidtabellssidor från den officiella webbplatsen seibu.ekitan.com, en sida i taget, för hushållets privata bruk. Bara de planerade tiderna visas, utan förseningar. Den här integrationen har ingen koppling till Seibu. Detsamma gäller JR East (timetables.jreast.co.jp), Osaka Metro (kensaku.osakametro.co.jp) och Kobes tunnelbana (kotsu.city.kobe.lg.jp): bara planerade tider, lästa sida för sida; integrationen har ingen koppling till något av dem.",
+        "data": {
+          "companies": "Bolag"
+        }
+      },
+      "origin_search": {
+        "title": "Varifrån?",
+        "description": "Skriv en del av namnet på avgångsstationen.",
+        "data": {
+          "query": "Stationens namn"
+        }
+      },
+      "origin": {
+        "title": "Välj avgångsstation",
+        "description": "Hållplatser med samma namn nära varandra är en station. Varje val visar de bolag och linjer som trafikerar den.",
+        "data": {
+          "station": "Station"
+        }
+      },
+      "destination_search": {
+        "title": "Vart?",
+        "description": "Skriv en del av namnet på ankomststationen från {origin}.",
+        "data": {
+          "query": "Stationens namn"
+        }
+      },
+      "destination": {
+        "title": "Välj ankomststation",
+        "description": "Resa från {origin}. Hållplatser med samma namn nära varandra är en station.",
+        "data": {
+          "station": "Station"
+        }
       }
     },
     "progress": {
-      "download": "Hämtar och läser tidtabellen för {network}. För ett stort nät kan det ta en minut."
+      "download": "Hämtar och läser tidtabellen för {network}. För ett stort nät kan det ta en minut.",
+      "pages": "Läser tidtabellssidorna för {network} från den officiella webbplatsen, en sida i taget. Det kan ta några minuter."
     },
     "error": {
       "invalid_auth": "API-nyckeln nekades.",
@@ -73,14 +124,18 @@
       "no_line_selected": "Välj minst en linje.",
       "api_key_required": "Det här nätet kräver en API-nyckel.",
       "no_network_found": "Inget nät med realtidsdata matchar det här namnet.",
-      "no_station_selected": "Välj minst en station."
+      "no_station_selected": "Välj minst en station.",
+      "no_company_selected": "Välj minst ett bolag.",
+      "same_station": "Ankomststationen måste skilja sig från avgångsstationen.",
+      "no_journey": "Ingen resa hittades mellan dessa stationer inom ett dygn med dessa bolag. Välj andra stationer eller bolag."
     },
     "abort": {
       "already_configured": "Den här hållplatsen följs redan.",
       "no_line": "Nätverket anger ingen linje för den här hållplatsen.",
       "cannot_connect": "Nätets data kan inte nås. Försök igen senare.",
       "no_station": "Nätet publicerar ingen cykelstation eller P+R-parkering.",
-      "mobility_configured": "Nätets stationer följs redan: lägg till eller ta bort dem i inställningarna för den posten."
+      "mobility_configured": "Nätets stationer följs redan: lägg till eller ta bort dem i inställningarna för den posten.",
+      "journey_configured": "Den här resan följs redan med dessa bolag. Återresan är en egen resa."
     }
   },
   "options": {
@@ -92,13 +147,15 @@
           "scan_interval": "Uppdateringsintervall",
           "max_departures": "Sparade avgångar",
           "api_key": "API-nyckel (valfri)",
-          "mobility": "Cykelstationer och pendlarparkeringar"
+          "mobility": "Cykelstationer och pendlarparkeringar",
+          "alert_sources": "Källor till varningar"
         },
         "data_description": {
           "scan_interval": "Alla nätverkets hållplatser uppdateras i en enda begäran, med det kortaste intervallet bland dess hållplatser.",
           "max_departures": "Antal kommande avgångar i hållplatssensorns attribut, som visas av kortet.",
           "api_key": "Lämna tomt för att använda API:et för öppna data utan nyckel (ett tömt fält tar bort nyckeln).",
-          "mobility": "Följs med hållplatsen: cyklar och lediga platser, lediga parkeringsplatser. Närmaste först; var och en får en sensor och visas på kortet."
+          "mobility": "Följs med hållplatsen: cyklar och lediga platser, lediga parkeringsplatser. Närmaste först; var och en får en sensor och visas på kortet.",
+          "alert_sources": "Varifrån varningarna för den här hållplatsen kommer. Nätet: nätets egna varningar (standard). Väljs inget finns inga varningar. Varje annan källa ber därefter om egna inställningar."
         },
         "sections": {
           "pause": {
@@ -136,12 +193,102 @@
             }
           }
         }
+      },
+      "journey": {
+        "title": "Resealternativ",
+        "data": {
+          "scan_interval": "Uppdateringsintervall",
+          "max_departures": "Sparade resor",
+          "api_key": "API-nyckel (valfri)",
+          "alert_sources": "Källor till varningar"
+        },
+        "data_description": {
+          "scan_interval": "Varje uppdatering hämtar nätens realtidsdata och söker resorna på nytt.",
+          "max_departures": "Antal kommande resor i sensorns attribut.",
+          "api_key": "Lämna tomt för att använda API:et för öppna data utan nyckel (ett tömt fält tar bort nyckeln).",
+          "alert_sources": "Varifrån varningarna för den här resan kommer. Nätet: varningarna från de nät den åker på (standard). Väljs inget finns inga varningar. Varje annan källa ber därefter om egna inställningar."
+        },
+        "sections": {
+          "pause": {
+            "name": "Pausa uppdateringar (valfritt)",
+            "data": {
+              "days": "Hela dagar",
+              "start": "Daglig paus från",
+              "end": "Daglig paus till",
+              "first": "Från och med",
+              "last": "Till och med"
+            }
+          }
+        }
+      },
+      "alert_ekispert": {
+        "title": "Ekispert-varningar",
+        "description": "Ekisperts (駅すぱあと) trafikinformation kräver en betald nyckel: varningsfunktionen hör inte till de gratis funktionerna, och de gratis villkoren begränsar användningen till en webbplats eller liknande. En förfrågan betjänar alla poster med samma nyckel, och varje räknas i din kvot. Med en inskriven nyckel listas tjänstens linjer (en förfrågan). Ingen mottagen varning betyder inte att tågen går i tid: informationen sänds från 15 minuters försening för JR runt Tokyo och från 30 minuter på andra håll.",
+        "data": {
+          "ekispert_key": "Ekispert-nyckel",
+          "ekispert_lines": "Linjer att bevaka"
+        },
+        "data_description": {
+          "ekispert_key": "Skrivs aldrig i loggar eller diagnostik.",
+          "ekispert_lines": "Välj ur listan eller skriv linjekoder."
+        }
+      },
+      "alert_navitime": {
+        "title": "NAVITIME-varningar",
+        "description": "NAVITIMEs trafikinformation säljs på offert (direktavtal, inte på RapidAPI). Signaturen är inte publicerad: bara åtkomst begränsad till IP-adress, utan signatur, kan användas, så ingen nyckel efterfrågas. Ange värden och kund-ID:t i ditt avtal samt länkarna till linjerna som ska bevakas.",
+        "data": {
+          "navitime_host": "Värd",
+          "navitime_cid": "Kund-ID",
+          "navitime_links": "Linjelänkar"
+        },
+        "data_description": {
+          "navitime_host": "Endast ett värdnamn, utan schema och sökväg."
+        }
+      },
+      "alert_phone": {
+        "title": "Varningar från telefonens aviseringar",
+        "description": "Läser sensorn “Last notification” i Home Assistants Android-app (endast Android). Bara de appar som valts här läses: en avisering från en annan app ignoreras och sparas eller loggas aldrig. En varning varar den valda tiden eller upphör vid 平常運転, 運転再開 eller 平常.",
+        "data": {
+          "phone_entity": "Sensorn “Last notification”",
+          "phone_apps": "Appar (paketnamn)",
+          "phone_words": "Ord per linje",
+          "phone_duration": "Varningens längd (minuter)"
+        },
+        "data_description": {
+          "phone_apps": "Varje apps paket, som i sensorns attribut package.",
+          "phone_words": "En regel per rad: Namn = ord, ord. Varningen utlöses när en vald apps avisering innehåller något av orden; ett namn lika med en följd linjes namn kopplar den till linjen."
+        }
+      },
+      "alert_schedule": {
+        "title": "När källorna frågas",
+        "description": "Källor som kräver en nyckel frågas vid varje intervall (minst 5 minuter, 30 som standard), en gång för alla poster med samma nyckel: varje anrop räknas i en kvot eller kostar pengar. Inget skickas under en paus. För en resa begränsar bevakningen förfrågningarna till valda dagar och tider (tiderna kan passera midnatt): utanför dem frågas inget, och en kontroll görs när den öppnar. Telefonens aviseringar kommer av sig själva.",
+        "data": {
+          "alert_interval": "Minuter mellan förfrågningar"
+        },
+        "sections": {
+          "watch": {
+            "name": "Bevaka den vanliga resan (valfritt)",
+            "data": {
+              "enabled": "Bevaka",
+              "days": "Dagar",
+              "start": "Börjar",
+              "end": "Slutar"
+            }
+          }
+        }
       }
     },
     "error": {
       "no_line_selected": "Välj minst en linje.",
       "no_station_selected": "Välj minst en station.",
-      "invalid_pause": "Kontrollera båda gränserna för varje intervall."
+      "invalid_pause": "Kontrollera båda gränserna för varje intervall.",
+      "ekispert_key_required": "Skriv Ekispert-nyckeln.",
+      "ekispert_lines_required": "Välj minst en linje.",
+      "ekispert_forbidden": "Ekispert avvisade nyckeln (HTTP 403): nyckeln är fel, eller varningsfunktionen ingår inte i dess avtal. En betald nyckel behövs.",
+      "ekispert_unavailable": "Ekispert kan inte nås just nu; linjekoderna kan fortfarande skrivas.",
+      "navitime_invalid": "Kontrollera värden (bara ett namn), kund-ID:t och linjelänkarna.",
+      "phone_invalid": "Välj sensorn, minst en app och minst en regel.",
+      "invalid_watch": "Kontrollera båda ändarna av bevakningstiderna."
     }
   },
   "device": {
@@ -162,6 +309,12 @@
       },
       "park_ride": {
         "name": "Lediga platser vid {name}"
+      },
+      "next_journey": {
+        "name": "Nästa resa"
+      },
+      "journey_arrival": {
+        "name": "Ankomst"
       }
     },
     "binary_sensor": {
@@ -200,6 +353,14 @@
         "5": "fredag",
         "6": "lördag",
         "7": "söndag"
+      }
+    },
+    "alert_sources": {
+      "options": {
+        "network": "Nätets egna varningar",
+        "ekispert": "Ekispert (betald nyckel)",
+        "navitime": "NAVITIME (direktavtal)",
+        "phone": "Telefonens aviseringar (Android)"
       }
     }
   }

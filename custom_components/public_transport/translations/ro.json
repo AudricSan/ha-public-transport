@@ -3,13 +3,13 @@
     "step": {
       "user": {
         "title": "Alegeți o rețea",
-        "description": "Alegeți rețeaua de transport a stației dvs. STAR funcționează fără cheie. Île-de-France Mobilités (cheie PRIM), TCL (cont data.grandlyon.com, introdus ca login:password) și CTS (token open data) necesită o cheie gratuită. GTFS-RT acoperă toate celelalte rețele care publică date în timp real pe transport.data.gouv.fr.",
+        "description": "Alegeți rețeaua de transport a stației dvs. STAR funcționează fără cheie. Île-de-France Mobilités (cheie PRIM), TCL (cont data.grandlyon.com, introdus ca login:password) și CTS (token open data) necesită o cheie gratuită. GTFS-RT acoperă toate celelalte rețele care publică date în timp real pe transport.data.gouv.fr. ODPT acoperă trenurile și metrourile din Japonia: Toei funcționează fără cheie, ceilalți operatori necesită o cheie ODPT gratuită. GTFS-JP acoperă trenurile și tramvaiele mici din Japonia și nu cere cheie. Seibu (Japonia) nu are date deschise: în schimb sunt citite paginile sale oficiale cu orare și nu este nevoie de cheie. JR East, Osaka Metro și metroul din Kobe (Japonia) funcționează la fel, fără cheie. Subway open data acoperă metrourile din Fukuoka și Nagoya pe baza orarelor deschise ale celor două orașe și nu cere cheie.",
         "data": {
           "provider": "Rețea",
           "api_key": "Cheie API (opțională)"
         },
         "data_description": {
-          "api_key": "Obligatorie pentru Île-de-France Mobilités, TCL și CTS; opțională pentru STAR, unde doar mărește cota zilnică."
+          "api_key": "Obligatorie pentru Île-de-France Mobilités, TCL și CTS, precum și pentru operatorii ODPT în afară de Toei; opțională pentru STAR, unde doar mărește cota zilnică; neutilizată de GTFS-JP. Neutilizată de Subway open data."
         }
       },
       "kind": {
@@ -32,6 +32,13 @@
         "description": "Rețele care corespund cu „{query}”. Orarul rețelei este descărcat o dată pe zi și păstrat în Home Assistant.",
         "data": {
           "network": "Rețea"
+        }
+      },
+      "operator": {
+        "title": "Alegeți operatorul",
+        "description": "Operatorii ODPT în afară de Toei cer cheia ODPT gratuită introdusă la primul pas; Toei și rețelele GTFS-JP funcționează fără ea. Metrourile din Fukuoka și Nagoya (Subway open data) funcționează fără cheie: orarele lor sunt datele deschise ale celor două orașe (CC BY). Orarul operatorului este descărcat o dată pe zi și păstrat în Home Assistant. Seibu nu are date deschise: Home Assistant citește paginile sale cu orare de pe site-ul oficial seibu.ekitan.com, câte o pagină, pentru uzul privat al gospodăriei dvs. Sunt afișate doar orele prevăzute, fără întârzieri. Această integrare nu este legată de Seibu. La fel este și pentru JR East (timetables.jreast.co.jp), Osaka Metro (kensaku.osakametro.co.jp) și metroul din Kobe (kotsu.city.kobe.lg.jp): doar orele programate, citite pagină cu pagină; această integrare nu este legată de niciuna dintre ele.",
+        "data": {
+          "network": "Operator"
         }
       },
       "search": {
@@ -61,10 +68,54 @@
         "data": {
           "mobility": "Stații"
         }
+      },
+      "scope": {
+        "title": "Ce urmăriți?",
+        "description": "Urmăriți plecările dintr-o gară sau o călătorie dintr-o gară în alta, cu schimburile ei, chiar între companii.",
+        "menu_options": {
+          "station": "Plecări dintr-o gară",
+          "journey": "O călătorie între două gări"
+        }
+      },
+      "journey": {
+        "title": "Companiile călătoriei",
+        "description": "Alegeți companiile ale căror trenuri le poate folosi călătoria, inclusiv schimburile dintre ele. Orarele lor sunt descărcate o dată pe zi și păstrate în Home Assistant. Operatorii ODPT marcați cu (API key) cer cheia ODPT gratuită introdusă la primul pas; rețelele GTFS-JP nu cer niciuna. Metrourile din Fukuoka și Nagoya (Subway open data) funcționează fără cheie: orarele lor sunt datele deschise ale celor două orașe (CC BY). Seibu nu are date deschise: Home Assistant citește paginile sale cu orare de pe site-ul oficial seibu.ekitan.com, câte o pagină, pentru uzul privat al gospodăriei dvs. Sunt afișate doar orele prevăzute, fără întârzieri. Această integrare nu este legată de Seibu. La fel este și pentru JR East (timetables.jreast.co.jp), Osaka Metro (kensaku.osakametro.co.jp) și metroul din Kobe (kotsu.city.kobe.lg.jp): doar orele programate, citite pagină cu pagină; această integrare nu este legată de niciuna dintre ele.",
+        "data": {
+          "companies": "Companii"
+        }
+      },
+      "origin_search": {
+        "title": "De unde?",
+        "description": "Scrieți o parte din numele gării de plecare.",
+        "data": {
+          "query": "Numele gării"
+        }
+      },
+      "origin": {
+        "title": "Alegeți gara de plecare",
+        "description": "Stațiile cu același nume aflate aproape una de alta formează o singură gară. Fiecare alegere indică companiile și liniile care o deservesc.",
+        "data": {
+          "station": "Gară"
+        }
+      },
+      "destination_search": {
+        "title": "Încotro?",
+        "description": "Scrieți o parte din numele gării de sosire, plecând din {origin}.",
+        "data": {
+          "query": "Numele gării"
+        }
+      },
+      "destination": {
+        "title": "Alegeți gara de sosire",
+        "description": "Călătorie din {origin}. Stațiile cu același nume aflate aproape una de alta formează o singură gară.",
+        "data": {
+          "station": "Gară"
+        }
       }
     },
     "progress": {
-      "download": "Se descarcă și se citește orarul {network}. Pentru o rețea mare poate dura un minut."
+      "download": "Se descarcă și se citește orarul {network}. Pentru o rețea mare poate dura un minut.",
+      "pages": "Se citesc paginile cu orare ale {network} de pe site-ul oficial, câte o pagină. Poate dura câteva minute."
     },
     "error": {
       "invalid_auth": "Cheia API a fost refuzată.",
@@ -73,14 +124,18 @@
       "no_line_selected": "Alegeți cel puțin o linie.",
       "api_key_required": "Această rețea necesită o cheie API.",
       "no_network_found": "Nicio rețea cu date în timp real nu corespunde acestui nume.",
-      "no_station_selected": "Alegeți cel puțin o stație."
+      "no_station_selected": "Alegeți cel puțin o stație.",
+      "no_company_selected": "Alegeți cel puțin o companie.",
+      "same_station": "Gara de sosire trebuie să difere de cea de plecare.",
+      "no_journey": "Nu s-a găsit nicio călătorie între aceste gări în decurs de o zi cu aceste companii. Alegeți alte gări sau companii."
     },
     "abort": {
       "already_configured": "Această stație este deja urmărită.",
       "no_line": "Rețeaua nu indică nicio linie pentru această stație.",
       "cannot_connect": "Datele rețelei nu pot fi accesate. Încercați mai târziu.",
       "no_station": "Rețeaua nu publică nicio stație de biciclete și nicio parcare P+R.",
-      "mobility_configured": "Stațiile acestei rețele sunt deja urmărite: adăugați-le sau eliminați-le din opțiunile acelei intrări."
+      "mobility_configured": "Stațiile acestei rețele sunt deja urmărite: adăugați-le sau eliminați-le din opțiunile acelei intrări.",
+      "journey_configured": "Această călătorie este deja urmărită cu aceste companii. Întoarcerea este o călătorie separată."
     }
   },
   "options": {
@@ -92,13 +147,15 @@
           "scan_interval": "Interval de actualizare",
           "max_departures": "Plecări păstrate",
           "api_key": "Cheie API (opțională)",
-          "mobility": "Stații de biciclete și parcări de transfer"
+          "mobility": "Stații de biciclete și parcări de transfer",
+          "alert_sources": "Surse de alerte"
         },
         "data_description": {
           "scan_interval": "Toate stațiile rețelei sunt actualizate printr-o singură cerere, la cel mai scurt interval al stațiilor sale.",
           "max_departures": "Numărul de plecări următoare din atributele senzorului stației, afișate de card.",
           "api_key": "Lăsați gol pentru a folosi API-ul de date deschise fără cheie (golirea câmpului elimină cheia).",
-          "mobility": "Urmărite cu stația: biciclete și locuri libere, locuri de parcare libere. Cele mai apropiate primele; fiecare are un senzor și apare pe card."
+          "mobility": "Urmărite cu stația: biciclete și locuri libere, locuri de parcare libere. Cele mai apropiate primele; fiecare are un senzor și apare pe card.",
+          "alert_sources": "De unde vin alertele acestei stații. Rețeaua: alertele rețelei însăși (implicit). Fără nicio bifă nu există alerte. Fiecare altă sursă cere apoi propriile setări."
         },
         "sections": {
           "pause": {
@@ -136,12 +193,102 @@
             }
           }
         }
+      },
+      "journey": {
+        "title": "Opțiunile călătoriei",
+        "data": {
+          "scan_interval": "Interval de actualizare",
+          "max_departures": "Călătorii păstrate",
+          "api_key": "Cheie API (opțională)",
+          "alert_sources": "Surse de alerte"
+        },
+        "data_description": {
+          "scan_interval": "Fiecare actualizare preia timpul real al rețelelor și caută din nou călătoriile.",
+          "max_departures": "Numărul următoarelor călătorii din atributele senzorului.",
+          "api_key": "Lăsați gol pentru a folosi API-ul de date deschise fără cheie (golirea câmpului elimină cheia).",
+          "alert_sources": "De unde vin alertele acestui traseu. Rețeaua: alertele rețelelor pe care le parcurge (implicit). Fără nicio bifă nu există alerte. Fiecare altă sursă cere apoi propriile setări."
+        },
+        "sections": {
+          "pause": {
+            "name": "Pauză actualizări (opțional)",
+            "data": {
+              "days": "Zile întregi",
+              "start": "Începutul pauzei zilnice",
+              "end": "Sfârșitul pauzei zilnice",
+              "first": "De la (inclusiv)",
+              "last": "Până la (inclusiv)"
+            }
+          }
+        }
+      },
+      "alert_ekispert": {
+        "title": "Alerte Ekispert",
+        "description": "Informațiile de trafic Ekispert (駅すぱあと) necesită o cheie plătită: funcția de alerte nu se numără printre cele gratuite, iar condițiile gratuite limitează utilizarea la un site web sau similar. O singură cerere deservește toate intrările care folosesc aceeași cheie, iar fiecare se numără în cota dvs. Cu cheia introdusă, liniile serviciului sunt listate (o cerere). Nicio alertă primită nu înseamnă că trenurile sunt la timp: informația este difuzată de la 15 minute de întârziere pentru liniile JR din jurul Tokyo, 30 de minute în altă parte.",
+        "data": {
+          "ekispert_key": "Cheie Ekispert",
+          "ekispert_lines": "Linii de urmărit"
+        },
+        "data_description": {
+          "ekispert_key": "Nu este scrisă niciodată în jurnale sau în diagnosticări.",
+          "ekispert_lines": "Alegeți din listă sau introduceți coduri de linie."
+        }
+      },
+      "alert_navitime": {
+        "title": "Alerte NAVITIME",
+        "description": "Informațiile de trafic NAVITIME se vând la cerere (contract direct, nu pe RapidAPI). Semnătura nu este publicată: poate fi folosit doar un acces limitat prin adresă IP, fără semnătură, deci nu se cere nicio cheie. Indicați gazda și identificatorul de client al contractului dvs., precum și legăturile liniilor de urmărit.",
+        "data": {
+          "navitime_host": "Gazdă",
+          "navitime_cid": "Identificator de client",
+          "navitime_links": "Legăturile liniilor"
+        },
+        "data_description": {
+          "navitime_host": "Doar un nume de gazdă, fără schemă și fără cale."
+        }
+      },
+      "alert_phone": {
+        "title": "Alerte din notificările telefonului",
+        "description": "Citește senzorul „Last notification” al aplicației Android Home Assistant (doar Android). Sunt citite doar aplicațiile alese aici: notificarea altei aplicații este ignorată și niciodată păstrată sau înregistrată. O alertă durează timpul ales sau se oprește la 平常運転, 運転再開 sau 平常.",
+        "data": {
+          "phone_entity": "Senzorul „Last notification”",
+          "phone_apps": "Aplicații (nume de pachete)",
+          "phone_words": "Cuvinte pe linie",
+          "phone_duration": "Durata alertei (minute)"
+        },
+        "data_description": {
+          "phone_apps": "Pachetul fiecărei aplicații, ca în atributul package al senzorului.",
+          "phone_words": "O regulă pe rând: Nume = cuvânt, cuvânt. Alerta se declanșează când notificarea unei aplicații alese conține unul dintre cuvinte; un nume egal cu cel al unei linii urmărite o atașează acelei linii."
+        }
+      },
+      "alert_schedule": {
+        "title": "Când se interoghează sursele",
+        "description": "Sursele care cer o cheie sunt interogate la fiecare interval (cel puțin 5 minute, 30 implicit), o singură dată pentru toate intrările care folosesc aceeași cheie: fiecare apel se numără într-o cotă sau se plătește. Nimic nu este trimis în timpul unei pauze. Pentru un traseu, supravegherea limitează cererile la zilele și orele alese (orele pot trece de miezul nopții): în afara lor nu se cere nimic, iar o verificare se face la deschidere. Notificările telefonului sosesc de la sine.",
+        "data": {
+          "alert_interval": "Minute între cereri"
+        },
+        "sections": {
+          "watch": {
+            "name": "Supraveghează traseul obișnuit (opțional)",
+            "data": {
+              "enabled": "Supraveghează",
+              "days": "Zile",
+              "start": "Început",
+              "end": "Sfârșit"
+            }
+          }
+        }
       }
     },
     "error": {
       "no_line_selected": "Alegeți cel puțin o linie.",
       "no_station_selected": "Alegeți cel puțin o stație.",
-      "invalid_pause": "Verificați ambele limite ale fiecărui interval."
+      "invalid_pause": "Verificați ambele limite ale fiecărui interval.",
+      "ekispert_key_required": "Introduceți cheia Ekispert.",
+      "ekispert_lines_required": "Alegeți cel puțin o linie.",
+      "ekispert_forbidden": "Ekispert a refuzat cheia (HTTP 403): cheia este greșită sau funcția de alerte nu face parte din contractul ei. Este nevoie de o cheie plătită.",
+      "ekispert_unavailable": "Ekispert nu poate fi contactat acum; codurile de linie pot fi totuși introduse.",
+      "navitime_invalid": "Verificați gazda (doar un nume), identificatorul de client și legăturile liniilor.",
+      "phone_invalid": "Alegeți senzorul, cel puțin o aplicație și cel puțin o regulă.",
+      "invalid_watch": "Verificați cele două capete ale orelor de supraveghere."
     }
   },
   "device": {
@@ -162,6 +309,12 @@
       },
       "park_ride": {
         "name": "Locuri libere la {name}"
+      },
+      "next_journey": {
+        "name": "Următoarea călătorie"
+      },
+      "journey_arrival": {
+        "name": "Sosire"
       }
     },
     "binary_sensor": {
@@ -200,6 +353,14 @@
         "5": "vineri",
         "6": "sâmbătă",
         "7": "duminică"
+      }
+    },
+    "alert_sources": {
+      "options": {
+        "network": "Alertele rețelei însăși",
+        "ekispert": "Ekispert (cheie plătită)",
+        "navitime": "NAVITIME (contract direct)",
+        "phone": "Notificările telefonului (Android)"
       }
     }
   }

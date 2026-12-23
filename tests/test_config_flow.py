@@ -125,6 +125,8 @@ async def test_options_flow(hass, aioclient_mock) -> None:
         CONF_API_KEY: "k",
         "mobility": [],
         "mobility_names": {},
+        # The choice is saved as shown: the network's alerts, as an entry made before it had.
+        "alert_sources": ["network"],
     }
     await hass.async_block_till_done()
     # Reloaded with the new line: its sensor exists.

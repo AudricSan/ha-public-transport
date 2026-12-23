@@ -4,6 +4,7 @@ import { TRANSPORT_DEFAULTS, transportLang } from "./i18n-helpers.js";
 import { TransportCard } from "./public-transport-card-2.js";
 import { TransportMiniCard } from "./public-transport-mini.js";
 import { TRANSPORT_MOBILITY_DEFAULTS, TransportMobilityCard } from "./public-transport-mobility.js";
+import { TRANSPORT_MAP_DEFAULTS, TransportMapCard, transportMapTarget } from "./public-transport-map.js";
 import { TransportI18n } from "./i18n/transporti18n.js";
 
 export var TRANSPORT_LANGUAGES = [
@@ -59,6 +60,22 @@ export function transportMobilityEditorSchema(t, stations) {
   });
 }
 
+// The network map card's options: the stop and journey sensors (or an entry of the integration), the lines shown, the
+// title. `lines`: all the lines of their networks, to choose from (none known: no such field).
+export function transportMapEditorSchema(t, lines = []) {
+  var several = new Set(lines.map((l) => l.network)).size > 1;
+  var choice = lines.map((l) => ({ value: l.id, label: several ? `${l.name} (${l.network})` : l.name }));
+  var scopes = ['lines', 'network'].map((v) => ({ value: v, label: t[`scope_${v}`] }));
+  var grounds = ['map', 'none'].map((v) => ({ value: v, label: t[`background_${v}`] }));
+  return [
+    { name: 'entities', selector: { entity: { multiple: true, filter: { domain: 'sensor', integration: 'public_transport' } } } },
+    { name: 'entry_id', selector: { config_entry: { integration: 'public_transport' } } },
+    { name: 'scope', selector: { select: { mode: 'dropdown', options: scopes } } },
+  ].concat(choice.length ? { name: 'lines', selector: { select: { multiple: true, mode: 'dropdown', options: choice } } } : [], [
+    { name: 'background', selector: { select: { mode: 'dropdown', options: grounds } } },
+  ], transportEditorSchema(t).filter((f) => ['title', 'language'].includes(f.name)));
+}
+
 export class TransportCardEditor extends HTMLElement {
   _schema(t) {
     return transportEditorSchema(t);
@@ -103,9 +120,14 @@ export class TransportCardEditor extends HTMLElement {
       this._form.schema = schema;
     }
     this._form.hass = this._hass;
+    this._form.data = this._formData();
+  }
+
+  // What the form shows: the options with their defaults (a single `entity` is the first of `entities`).
+  _formData() {
     var data = Object.assign({}, this._defaults(), this._config);
     if (!data.entities && data.entity) data.entities = [data.entity];
-    this._form.data = data;
+    return data;
   }
 
   _valueChanged(ev) {
@@ -115,13 +137,18 @@ export class TransportCardEditor extends HTMLElement {
     Object.keys(defaults).forEach((key) => {
       if (value[key] === defaults[key]) delete value[key];
     });
+    this._tidy(value);
+    this._config = value;
+    this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: value }, bubbles: true, composed: true }));
+  }
+
+  // The value the form sent, without what is empty (the YAML stays short).
+  _tidy(value) {
     delete value.entity;
     ['title', 'language'].forEach((key) => {
       if (!value[key]) delete value[key];
     });
     if (!value.entities?.length) delete value.entities;
-    this._config = value;
-    this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: value }, bubbles: true, composed: true }));
   }
 }
 
@@ -136,6 +163,48 @@ export class TransportMobilityEditor extends TransportCardEditor {
 
   _label(t, name) {
     return name === 'entities' ? t.stations : super._label(t, name);
+  }
+}
+
+export class TransportMapEditor extends TransportCardEditor {
+  _schema(t) {
+    return transportMapEditorSchema(t, this._lines);
+  }
+
+  _label(t, name) {
+    return name === 'entities' ? t.map_entities : super._label(t, name);
+  }
+
+  _render() {
+    super._render();
+    if (this._hass && this._config) this._askLines();
+  }
+
+  // The lines to choose from: those of the networks of the stops chosen, asked again when these change.
+  async _askLines() {
+    var target = transportMapTarget(this._config);
+    var asked = JSON.stringify(target);
+    if (asked === this._asked) return;
+    this._asked = asked;
+    var lines = [];
+    try {
+      if (target) lines = (await this._hass.callWS(Object.assign({ type: 'public_transport/network_lines' }, target))).lines;
+    } catch {
+      // An older integration: no lines to choose from.
+    }
+    if (asked !== this._asked) return;
+    this._lines = lines;
+    super._render();
+  }
+
+  _defaults() {
+    return TRANSPORT_MAP_DEFAULTS;
+  }
+
+  _tidy(value) {
+    super._tidy(value);
+    if (!value.entry_id) delete value.entry_id;
+    if (!value.lines?.length) delete value.lines;
   }
 }
 
@@ -179,6 +248,21 @@ if (!customElements.get('public-transport-mobility-card')) {
     type: 'public-transport-mobility-card',
     name: 'Public transport bikes and P+R',
     description: 'Bike-share stations and park-and-rides on their own: bikes and free docks, free spaces, one gauge per station.',
+    preview: true,
+    documentationURL: 'https://github.com/juju35/ha-public-transport',
+  });
+}
+if (!customElements.get('public-transport-map-card-editor')) {
+  pickerDefine('public-transport-map-card-editor', TransportMapEditor);
+}
+if (!customElements.get('public-transport-map-card')) {
+  pickerDefine('public-transport-map-card', TransportMapCard);
+  transportDefined = true;
+  window.customCards = window.customCards || [];
+  window.customCards.push({
+    type: 'public-transport-map-card',
+    name: 'Public transport network map',
+    description: 'The lines of your stops and journeys as a metro plan on their city, with dots that move as the trains do, estimated from the timetable. Select a train or a station for its next times.',
     preview: true,
     documentationURL: 'https://github.com/juju35/ha-public-transport',
   });

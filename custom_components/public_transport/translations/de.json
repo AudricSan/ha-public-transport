@@ -3,13 +3,13 @@
     "step": {
       "user": {
         "title": "Netz wählen",
-        "description": "Wählen Sie das Verkehrsnetz Ihrer Haltestelle. STAR funktioniert ohne Schlüssel. Île-de-France Mobilités (PRIM-Schlüssel), TCL (Konto bei data.grandlyon.com, eingegeben als login:password) und CTS (Open-Data-Token) benötigen einen kostenlosen Schlüssel. GTFS-RT deckt alle anderen Netze ab, die Echtzeitdaten auf transport.data.gouv.fr veröffentlichen.",
+        "description": "Wählen Sie das Verkehrsnetz Ihrer Haltestelle. STAR funktioniert ohne Schlüssel. Île-de-France Mobilités (PRIM-Schlüssel), TCL (Konto bei data.grandlyon.com, eingegeben als login:password) und CTS (Open-Data-Token) benötigen einen kostenlosen Schlüssel. GTFS-RT deckt alle anderen Netze ab, die Echtzeitdaten auf transport.data.gouv.fr veröffentlichen. ODPT deckt Züge und U-Bahnen in Japan ab: Toei funktioniert ohne Schlüssel, die anderen Betreiber benötigen einen kostenlosen ODPT-Schlüssel. GTFS-JP deckt kleine Bahnen und Straßenbahnen in Japan ab und braucht keinen Schlüssel. Seibu (Japan) hat keine offenen Daten: Stattdessen werden die offiziellen Fahrplanseiten gelesen, und es wird kein Schlüssel benötigt. JR East, Osaka Metro und die U-Bahn von Kōbe (Japan) funktionieren genauso, ohne Schlüssel. Subway open data deckt die U-Bahnen von Fukuoka und Nagoya anhand der offenen Fahrpläne der beiden Städte ab und braucht keinen Schlüssel.",
         "data": {
           "provider": "Netz",
           "api_key": "API-Schlüssel (optional)"
         },
         "data_description": {
-          "api_key": "Erforderlich für Île-de-France Mobilités, TCL und CTS; optional für STAR, wo er nur das Tageskontingent erhöht."
+          "api_key": "Erforderlich für Île-de-France Mobilités, TCL und CTS sowie für die ODPT-Betreiber außer Toei; optional für STAR, wo er nur das Tageskontingent erhöht; von GTFS-JP nicht verwendet. Von Subway open data nicht verwendet."
         }
       },
       "kind": {
@@ -32,6 +32,13 @@
         "description": "Netze zu „{query}“. Der Fahrplan des Netzes wird einmal täglich heruntergeladen und in Home Assistant gespeichert.",
         "data": {
           "network": "Netz"
+        }
+      },
+      "operator": {
+        "title": "Betreiber wählen",
+        "description": "Die ODPT-Betreiber außer Toei brauchen den kostenlosen ODPT-Schlüssel, der im ersten Schritt eingegeben wird; Toei und die GTFS-JP-Netze funktionieren ohne. Die U-Bahnen von Fukuoka und Nagoya (Subway open data) funktionieren ohne Schlüssel: Ihre Fahrpläne sind die offenen Daten der beiden Städte (CC BY). Der Fahrplan des Betreibers wird einmal täglich heruntergeladen und in Home Assistant gespeichert. Seibu hat keine offenen Daten: Ihr Home Assistant liest die Fahrplanseiten von der offiziellen Website seibu.ekitan.com, eine Seite nach der anderen, für die private Nutzung Ihres Haushalts. Es werden nur die planmäßigen Zeiten angezeigt, ohne Verspätungen. Diese Integration steht in keiner Verbindung zu Seibu. Dasselbe gilt für JR East (timetables.jreast.co.jp), Osaka Metro (kensaku.osakametro.co.jp) und die U-Bahn von Kōbe (kotsu.city.kobe.lg.jp): nur planmäßige Zeiten, Seite für Seite gelesen; die Integration steht zu keinem dieser Unternehmen in Verbindung.",
+        "data": {
+          "network": "Betreiber"
         }
       },
       "search": {
@@ -61,10 +68,54 @@
         "data": {
           "mobility": "Stationen"
         }
+      },
+      "scope": {
+        "title": "Was verfolgen?",
+        "description": "Verfolgen Sie die Abfahrten an einem Bahnhof oder eine Verbindung von einem Bahnhof zu einem anderen mit ihren Umstiegen, auch zwischen Unternehmen.",
+        "menu_options": {
+          "station": "Abfahrten an einem Bahnhof",
+          "journey": "Eine Verbindung zwischen zwei Bahnhöfen"
+        }
+      },
+      "journey": {
+        "title": "Unternehmen der Verbindung",
+        "description": "Wählen Sie die Unternehmen, deren Züge die Verbindung nutzen darf, einschließlich Umstiegen zwischen ihnen. Ihre Fahrpläne werden einmal täglich heruntergeladen und in Home Assistant gespeichert. Die mit (API key) markierten ODPT-Betreiber brauchen den kostenlosen ODPT-Schlüssel aus dem ersten Schritt; die GTFS-JP-Netze brauchen keinen. Die U-Bahnen von Fukuoka und Nagoya (Subway open data) funktionieren ohne Schlüssel: Ihre Fahrpläne sind die offenen Daten der beiden Städte (CC BY). Seibu hat keine offenen Daten: Ihr Home Assistant liest die Fahrplanseiten von der offiziellen Website seibu.ekitan.com, eine Seite nach der anderen, für die private Nutzung Ihres Haushalts. Es werden nur die planmäßigen Zeiten angezeigt, ohne Verspätungen. Diese Integration steht in keiner Verbindung zu Seibu. Dasselbe gilt für JR East (timetables.jreast.co.jp), Osaka Metro (kensaku.osakametro.co.jp) und die U-Bahn von Kōbe (kotsu.city.kobe.lg.jp): nur planmäßige Zeiten, Seite für Seite gelesen; die Integration steht zu keinem dieser Unternehmen in Verbindung.",
+        "data": {
+          "companies": "Unternehmen"
+        }
+      },
+      "origin_search": {
+        "title": "Von wo?",
+        "description": "Geben Sie einen Teil des Namens des Abfahrtsbahnhofs ein.",
+        "data": {
+          "query": "Name des Bahnhofs"
+        }
+      },
+      "origin": {
+        "title": "Abfahrtsbahnhof wählen",
+        "description": "Haltestellen mit gleichem Namen nahe beieinander sind ein Bahnhof. Jede Auswahl nennt die Unternehmen und Linien, die ihn bedienen.",
+        "data": {
+          "station": "Bahnhof"
+        }
+      },
+      "destination_search": {
+        "title": "Wohin?",
+        "description": "Geben Sie einen Teil des Namens des Zielbahnhofs ab {origin} ein.",
+        "data": {
+          "query": "Name des Bahnhofs"
+        }
+      },
+      "destination": {
+        "title": "Zielbahnhof wählen",
+        "description": "Verbindung ab {origin}. Haltestellen mit gleichem Namen nahe beieinander sind ein Bahnhof.",
+        "data": {
+          "station": "Bahnhof"
+        }
       }
     },
     "progress": {
-      "download": "Fahrplan von {network} wird heruntergeladen und gelesen. Bei einem großen Netz kann das eine Minute dauern."
+      "download": "Fahrplan von {network} wird heruntergeladen und gelesen. Bei einem großen Netz kann das eine Minute dauern.",
+      "pages": "Die Fahrplanseiten von {network} werden von der offiziellen Website gelesen, eine Seite nach der anderen. Das kann einige Minuten dauern."
     },
     "error": {
       "invalid_auth": "Der API-Schlüssel wurde abgelehnt.",
@@ -73,14 +124,18 @@
       "no_line_selected": "Wählen Sie mindestens eine Linie.",
       "api_key_required": "Dieses Netz benötigt einen API-Schlüssel.",
       "no_network_found": "Kein Netz mit Echtzeitdaten passt zu diesem Namen.",
-      "no_station_selected": "Wählen Sie mindestens eine Station."
+      "no_station_selected": "Wählen Sie mindestens eine Station.",
+      "no_company_selected": "Wählen Sie mindestens ein Unternehmen.",
+      "same_station": "Der Zielbahnhof muss sich vom Abfahrtsbahnhof unterscheiden.",
+      "no_journey": "Zwischen diesen Bahnhöfen wurde mit diesen Unternehmen innerhalb eines Tages keine Verbindung gefunden. Wählen Sie andere Bahnhöfe oder Unternehmen."
     },
     "abort": {
       "already_configured": "Diese Haltestelle wird bereits verfolgt.",
       "no_line": "Das Netz nennt keine Linie für diese Haltestelle.",
       "cannot_connect": "Die Daten des Netzes sind nicht erreichbar. Versuchen Sie es später erneut.",
       "no_station": "Das Netz meldet keine Fahrradstation und keinen P+R-Parkplatz.",
-      "mobility_configured": "Die Stationen dieses Netzes werden bereits verfolgt: Fügen Sie sie in den Optionen dieses Eintrags hinzu oder entfernen Sie sie."
+      "mobility_configured": "Die Stationen dieses Netzes werden bereits verfolgt: Fügen Sie sie in den Optionen dieses Eintrags hinzu oder entfernen Sie sie.",
+      "journey_configured": "Diese Verbindung wird mit diesen Unternehmen bereits verfolgt. Die Rückfahrt ist eine eigene Verbindung."
     }
   },
   "options": {
@@ -92,13 +147,15 @@
           "scan_interval": "Aktualisierungsintervall",
           "max_departures": "Gespeicherte Abfahrten",
           "api_key": "API-Schlüssel (optional)",
-          "mobility": "Fahrradstationen und P+R-Parkplätze"
+          "mobility": "Fahrradstationen und P+R-Parkplätze",
+          "alert_sources": "Alarmquellen"
         },
         "data_description": {
           "scan_interval": "Alle Haltestellen des Netzes werden mit einer Anfrage aktualisiert, im kürzesten Intervall seiner Haltestellen.",
           "max_departures": "Anzahl kommender Abfahrten in den Attributen des Haltestellensensors, von der Karte angezeigt.",
           "api_key": "Leer lassen, um die Open-Data-API ohne Schlüssel zu nutzen (ein geleertes Feld entfernt den Schlüssel).",
-          "mobility": "Mit der Haltestelle verfolgt: Räder und freie Stellplätze, freie Parkplätze. Die nächsten zuerst; jede erhält einen Sensor und erscheint auf der Karte."
+          "mobility": "Mit der Haltestelle verfolgt: Räder und freie Stellplätze, freie Parkplätze. Die nächsten zuerst; jede erhält einen Sensor und erscheint auf der Karte.",
+          "alert_sources": "Woher die Meldungen dieser Haltestelle kommen. Das Netz: die Meldungen des Netzes selbst (Standard). Ohne Auswahl gibt es keine Meldung. Jede andere Quelle fragt danach nach ihren eigenen Einstellungen."
         },
         "sections": {
           "pause": {
@@ -136,12 +193,102 @@
             }
           }
         }
+      },
+      "journey": {
+        "title": "Optionen der Verbindung",
+        "data": {
+          "scan_interval": "Aktualisierungsintervall",
+          "max_departures": "Gespeicherte Verbindungen",
+          "api_key": "API-Schlüssel (optional)",
+          "alert_sources": "Alarmquellen"
+        },
+        "data_description": {
+          "scan_interval": "Jede Aktualisierung ruft die Echtzeitdaten der Netze ab und sucht die Verbindungen neu.",
+          "max_departures": "Anzahl kommender Verbindungen in den Attributen des Sensors.",
+          "api_key": "Leer lassen, um die Open-Data-API ohne Schlüssel zu nutzen (ein geleertes Feld entfernt den Schlüssel).",
+          "alert_sources": "Woher die Meldungen dieser Verbindung kommen. Das Netz: die Meldungen der befahrenen Netze (Standard). Ohne Auswahl gibt es keine Meldung. Jede andere Quelle fragt danach nach ihren eigenen Einstellungen."
+        },
+        "sections": {
+          "pause": {
+            "name": "Aktualisierungen pausieren (optional)",
+            "data": {
+              "days": "Ganze Tage",
+              "start": "Tägliche Pause ab",
+              "end": "Tägliche Pause bis",
+              "first": "Von (einschließlich)",
+              "last": "Bis (einschließlich)"
+            }
+          }
+        }
+      },
+      "alert_ekispert": {
+        "title": "Ekispert-Meldungen",
+        "description": "Die Verkehrsinformationen von Ekispert (駅すぱあと) brauchen einen kostenpflichtigen Schlüssel: Die Meldungsfunktion gehört nicht zu den kostenlosen, und die kostenlosen Bedingungen beschränken die Nutzung auf eine Website oder Ähnliches. Eine Anfrage bedient alle Einträge mit demselben Schlüssel, und jede zählt zu Ihrem Kontingent. Mit eingegebenem Schlüssel werden die Linien des Dienstes aufgelistet (eine Anfrage). Keine empfangene Meldung heißt nicht, dass die Züge pünktlich sind: Die Information wird bei JR rund um Tokio ab 15 Minuten Verspätung gesendet, anderswo ab 30 Minuten.",
+        "data": {
+          "ekispert_key": "Ekispert-Schlüssel",
+          "ekispert_lines": "Zu überwachende Linien"
+        },
+        "data_description": {
+          "ekispert_key": "Wird nie in Protokolle oder Diagnosen geschrieben.",
+          "ekispert_lines": "Aus der Liste wählen oder Liniencodes eingeben."
+        }
+      },
+      "alert_navitime": {
+        "title": "NAVITIME-Meldungen",
+        "description": "Die Verkehrsinformationen von NAVITIME werden auf Anfrage verkauft (Direktvertrag, nicht über RapidAPI). Die Signatur ist nicht veröffentlicht: Nur ein auf IP-Adressen beschränkter Zugang ohne Signatur ist nutzbar, daher wird kein Schlüssel verlangt. Geben Sie den Host und die Kunden-ID Ihres Vertrags an sowie die Links der zu überwachenden Linien.",
+        "data": {
+          "navitime_host": "Host",
+          "navitime_cid": "Kunden-ID",
+          "navitime_links": "Linien-Links"
+        },
+        "data_description": {
+          "navitime_host": "Nur ein Hostname, ohne Schema und ohne Pfad."
+        }
+      },
+      "alert_phone": {
+        "title": "Meldungen per Handy-Benachrichtigung",
+        "description": "Liest den Sensor „Last notification“ der Home-Assistant-Android-App (nur Android). Nur die hier gewählten Apps werden gelesen: Die Benachrichtigung einer anderen App wird ignoriert und nie gespeichert oder protokolliert. Eine Meldung dauert die gewählte Zeit oder endet bei 平常運転, 運転再開 oder 平常.",
+        "data": {
+          "phone_entity": "Sensor „Last notification“",
+          "phone_apps": "Apps (Paketnamen)",
+          "phone_words": "Wörter pro Linie",
+          "phone_duration": "Dauer der Meldung (Minuten)"
+        },
+        "data_description": {
+          "phone_apps": "Das Paket jeder App, wie im Attribut package des Sensors.",
+          "phone_words": "Eine Regel pro Zeile: Name = Wort, Wort. Die Meldung wird ausgelöst, wenn die Benachrichtigung einer gewählten App eines der Wörter enthält; ein Name, der dem einer verfolgten Linie entspricht, ordnet sie dieser Linie zu."
+        }
+      },
+      "alert_schedule": {
+        "title": "Wann die Quellen abgefragt werden",
+        "description": "Quellen mit Schlüssel werden in jedem Intervall abgefragt (mindestens 5 Minuten, standardmäßig 30), einmal für alle Einträge mit demselben Schlüssel: Jeder Aufruf zählt zu einem Kontingent oder kostet Geld. Während einer Pause wird nichts gesendet. Bei einer Verbindung beschränkt die Überwachung die Anfragen auf gewählte Tage und Uhrzeiten (die Uhrzeiten dürfen über Mitternacht gehen): außerhalb wird nichts abgefragt, und beim Beginn erfolgt eine Prüfung. Handy-Benachrichtigungen kommen von selbst.",
+        "data": {
+          "alert_interval": "Minuten zwischen Anfragen"
+        },
+        "sections": {
+          "watch": {
+            "name": "Gewohnte Verbindung überwachen (optional)",
+            "data": {
+              "enabled": "Überwachen",
+              "days": "Tage",
+              "start": "Beginn",
+              "end": "Ende"
+            }
+          }
+        }
       }
     },
     "error": {
       "no_line_selected": "Wählen Sie mindestens eine Linie.",
       "no_station_selected": "Wählen Sie mindestens eine Station.",
-      "invalid_pause": "Beide Grenzen jedes Zeitraums prüfen."
+      "invalid_pause": "Beide Grenzen jedes Zeitraums prüfen.",
+      "ekispert_key_required": "Geben Sie den Ekispert-Schlüssel ein.",
+      "ekispert_lines_required": "Wählen Sie mindestens eine Linie.",
+      "ekispert_forbidden": "Ekispert hat den Schlüssel abgelehnt (HTTP 403): Der Schlüssel ist falsch, oder die Meldungsfunktion gehört nicht zu seinem Vertrag. Ein kostenpflichtiger Schlüssel ist nötig.",
+      "ekispert_unavailable": "Ekispert ist gerade nicht erreichbar; die Liniencodes können weiterhin eingegeben werden.",
+      "navitime_invalid": "Prüfen Sie den Host (nur ein Name), die Kunden-ID und die Linien-Links.",
+      "phone_invalid": "Wählen Sie den Sensor, mindestens eine App und mindestens eine Regel.",
+      "invalid_watch": "Prüfen Sie beide Enden der Überwachungszeiten."
     }
   },
   "device": {
@@ -162,6 +309,12 @@
       },
       "park_ride": {
         "name": "Freie Plätze an {name}"
+      },
+      "next_journey": {
+        "name": "Nächste Verbindung"
+      },
+      "journey_arrival": {
+        "name": "Ankunft"
       }
     },
     "binary_sensor": {
@@ -200,6 +353,14 @@
         "5": "Freitag",
         "6": "Samstag",
         "7": "Sonntag"
+      }
+    },
+    "alert_sources": {
+      "options": {
+        "network": "Die Meldungen des Netzes selbst",
+        "ekispert": "Ekispert (kostenpflichtiger Schlüssel)",
+        "navitime": "NAVITIME (Direktvertrag)",
+        "phone": "Handy-Benachrichtigungen (Android)"
       }
     }
   }

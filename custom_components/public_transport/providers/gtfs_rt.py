@@ -19,8 +19,10 @@ Field numbers used (gtfs-realtime.proto):
 
 from __future__ import annotations
 
+from bisect import bisect_left
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
 
 # Trip schedule relationships
 TRIP_CANCELED = 3
@@ -256,3 +258,61 @@ def parse_feed(data: bytes, languages: tuple[str, ...] = ("fr", "en")) -> Feed:
             if alert is not None:
                 feed.alerts.append(_alert(entity_id, alert, languages))
     return feed
+
+
+class Correction:
+    """What a trip update says about the stops of one run of a trip: a scheduled time, corrected.
+
+    An update dated for another service day is ignored, as one that names no stop (a delay of the whole trip).
+    """
+
+    def __init__(self, update: TripUpdate | None, service_date: str = "") -> None:
+        if update is not None and update.start_date and update.start_date != service_date:
+            update = None
+        self.update = update
+        self._by_sequence: dict[int, StopTimeUpdate] = {}
+        self._by_stop: dict[str, StopTimeUpdate] = {}
+        if update is not None:
+            for stu in update.stop_time_updates:
+                if stu.stop_sequence is not None:
+                    self._by_sequence.setdefault(stu.stop_sequence, stu)
+                elif stu.stop_id:
+                    self._by_stop.setdefault(stu.stop_id, stu)
+        self._sequences = sorted(self._by_sequence)
+
+    def at(
+        self, stop_id: str, sequence: int, scheduled: datetime, *, arrival: bool = False
+    ) -> tuple[datetime, bool] | None:
+        """The time at the stop and whether it is real time; None when the trip is cancelled or skips the stop.
+
+        `arrival` reads the arrival of the stop first (to alight there), else its departure (to board)."""
+        update = self.update
+        if update is None:
+            return scheduled, False
+        if update.relationship == TRIP_CANCELED:
+            return None
+        matched = self._by_sequence.get(sequence) or self._by_stop.get(stop_id)
+        # The last update before the stop: its delay carries on to the stops after it, as the specification says.
+        before = bisect_left(self._sequences, sequence)
+        previous = self._by_sequence[self._sequences[before - 1]] if before else None
+        if matched is not None and matched.relationship == STOP_SKIPPED:
+            return None
+        source = matched or previous
+        if source is not None and source.relationship != STOP_NO_DATA:
+            if matched is not None and (moment := _moment(matched, arrival)):
+                return datetime.fromtimestamp(moment, UTC), True
+            delay = _delay(source, arrival)
+            if delay is not None:
+                return scheduled + timedelta(seconds=delay), True
+        elif update.delay is not None:
+            return scheduled + timedelta(seconds=update.delay), True
+        return scheduled, False
+
+
+def _moment(stu: StopTimeUpdate, arrival: bool) -> int | None:
+    return (stu.arrival_time or stu.departure_time) if arrival else (stu.departure_time or stu.arrival_time)
+
+
+def _delay(stu: StopTimeUpdate, arrival: bool) -> int | None:
+    first, second = (stu.arrival_delay, stu.departure_delay) if arrival else (stu.departure_delay, stu.arrival_delay)
+    return first if first is not None else second

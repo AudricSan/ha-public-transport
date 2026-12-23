@@ -67,8 +67,10 @@ Home Assistant integration for the **next departures at your public transport st
 - **Next departure** sensor per stop (timestamp), with the coming departures, the lines and their colors, and the alerts as attributes
 - **Line** sensor per followed line: its next departure, destination, real time or not, delay
 - **Traffic alert** binary sensor per stop, on while an alert concerns one of its lines
+- **Alert sources chosen per entry**: the network's own (default), Ekispert, NAVITIME and phone notifications, united and named by source — see [Alert sources](#alert-sources)
 - **Real time or timetable**, for each departure: real-time times come with their delay to the timetable; timetable-only times are marked like the `*` of the stop displays
 - **Hundreds of networks**: a generic GTFS / GTFS-RT provider searches the national catalogue by city or network name, downloads the timetable once a day and corrects it with the real-time feed
+- **Journeys** (ODPT, GTFS-JP, Seibu, JR East, Osaka Metro, the Kobe subway and the Fukuoka and Nagoya subways, Japan): a journey from one station to another with its changes, even between companies, kept up to date with the real time where the company publishes it — see [Journeys](#journeys)
 - **Bike stations and park-and-rides** (STAR): bikes and free docks, free spaces (with the disabled, electric and car-pool ones), a sensor each — followed with a stop (an *Around the stop* strip on the card) or on their own, with no stop
 - **Network logo** on the card's banner, when the integration ships one
 - **Shared polling per network** — requests are batched where supported. IDFM, TCL and CTS fetch departures per active stop.
@@ -76,6 +78,7 @@ Home Assistant integration for the **next departures at your public transport st
 - `custom:public-transport-card` card, **shipped with the integration** and loaded automatically: an **illustrated banner** whose bus, train, metro or tram drives in when it is close (night picture with the dark theme, day picture with a light theme), the next departure with its **approach bar**, tabs per stop, the following departures with line badges in the official colors and a state pill (approaching, delay, real time or timetable), a countdown that ticks by itself, and collapsible traffic alerts
 - `custom:public-transport-mini-card` compact card: the banner tells the next departure of all its stops — line, destination, countdown, real time, delay and the timetable time struck through — with its approach bar and a button to open the full card
 - `custom:public-transport-mobility-card` bikes and P+R card, without the departures: the bike station and the car park in the banner, one row per station with its gauge — bikes and free docks, or free spaces
+- `custom:public-transport-map-card` network map card: the lines of one or several stops and journeys, or of the whole network, drawn like a metro map over the city, with trains that move, estimated from the timetable
 - Diagnostics download with the API key redacted
 - English, French, German, Spanish, Serbian (Cyrillic and Latin), Italian, Dutch, Portuguese, Polish, Romanian, Danish, Swedish, Bulgarian, Russian, Ukrainian, Hungarian, Slovak, Czech, Slovenian, Latvian and Greek
 
@@ -87,6 +90,13 @@ Home Assistant integration for the **next departures at your public transport st
 | [Île-de-France Mobilités](https://www.iledefrance-mobilites.fr) | Île-de-France | Metro, RER, Transilien, tram, bus | Yes, with the timetable delay | Yes (general messages of the lines followed) | [PRIM](https://prim.iledefrance-mobilites.fr) (SIRI Lite) + IDFM open data, **free PRIM key required** |
 | [TCL](https://www.tcl.fr) | Lyon | Metro, funicular, tram, bus | Yes (estimated or timetable) | Yes | [data.grandlyon.com](https://data.grandlyon.com), **free account required** (key typed as `login:password`) |
 | [CTS](https://www.cts-strasbourg.eu) | Strasbourg | Tram, bus | Yes (real time or timetable) | Yes | [api.cts-strasbourg.eu](https://www.cts-strasbourg.eu/fr/portail-open-data/) (SIRI 2.0), **free token required** |
+| [ODPT](https://www.odpt.org) | Japan: Tokyo (Toei, Tokyo Metro, Tsukuba Express, Rinkai Line, Tama Monorail), Yokohama, Kyoto | Metro, monorail, train (from the GTFS route types) | Yes for Toei and the Yokohama subway (trip updates) | Yes, except Kyoto | GTFS + GTFS-RT of the [Public Transportation Open Data Center](https://www.odpt.org); Toei needs no key, the other operators a **free ODPT key** |
+| [GTFS-JP](https://gtfs-data.jp) | Japan: ten small train and tram networks (Konan, Yamagata Flower Nagai Line, Toyama, Takaoka Manyosen, Akechi, Ise, Asa Coast DMV, Tosaden, Kumamoto tram and electric railway) | Train, tram (the DMV is a bus) | Only for the Toyama city tram and Manyosen (trip updates) | No | GTFS of the [GTFS Data Repository](https://gtfs-data.jp) (CC0, CC BY 4.0 or CC BY 2.1 JP, by network), **no key needed** |
+| [Seibu](https://www.seiburailway.jp) | Japan: the 92 stations of Seibu Railway (Tokyo, Saitama) | Train | No (scheduled times only) | No | The official timetable pages of [seibu.ekitan.com](https://seibu.ekitan.com), read page by page by your own Home Assistant, **no key needed** — see [Seibu (Japan)](#seibu-japan) |
+| [JR East](https://www.jreast.co.jp) | Japan: the 1,674 stations of JR East (Tokyo, Tohoku, Koshinetsu) and its Shinkansen | Train | No (scheduled times only) | No | The official timetable pages of [timetables.jreast.co.jp](https://timetables.jreast.co.jp), read page by page by your own Home Assistant, **no key needed** — see [JR East (Japan)](#jr-east-japan) |
+| [Osaka Metro](https://subway.osakametro.co.jp) | Japan: the 114 stations of Osaka Metro (nine lines, with the Kita-Osaka Kyuko stations of the Midosuji line) | Metro | No (scheduled times only) | No | The official timetable pages of [kensaku.osakametro.co.jp](https://kensaku.osakametro.co.jp/timetable/ja/sp/subway/dia/rail/10), read page by page by your own Home Assistant, **no key needed** — see [Osaka Metro (Japan)](#osaka-metro-japan) |
+| [Kobe Municipal Subway](https://kotsu.city.kobe.lg.jp/subway/) | Japan: the 27 stations of the Seishin-Yamate (with the Hokushin) and Kaigan lines | Metro | No (scheduled times only) | No | The official timetable pages of [kotsu.city.kobe.lg.jp](https://kotsu.city.kobe.lg.jp/subway/timetable/), read page by page by your own Home Assistant, **no key needed** — see [Kobe Municipal Subway (Japan)](#kobe-municipal-subway-japan) |
+| [Subway open data](#subway-open-data-japan) | Japan: the subways of Fukuoka (3 lines, 36 stations) and Nagoya (6 lines, 87 stations) | Metro | No (scheduled times only) | No | The open timetables of the two cities ([Fukuoka](https://subway.city.fukuoka.lg.jp/subway/about/material.php), CC BY; [Nagoya](https://data.bodik.jp/dataset/231002_7107070000_subway-timetable), CC BY 4.0), downloaded once a day, **no key needed** — see [Subway open data (Japan)](#subway-open-data-japan) |
 | **GTFS-RT** | Any network of [transport.data.gouv.fr](https://transport.data.gouv.fr) with a GTFS-RT feed | All (from the GTFS route types) | Yes: trip updates (delays, cancelled trips, skipped stops, extra trips) | When the network publishes service alerts | GTFS + GTFS-RT of the national access point (licences vary by network, mostly ODbL or Licence Ouverte) |
 
 Through GTFS-RT: Toulouse (Tisséo), Montpellier (TaM), Bordeaux (TBM), Nantes (Naolib), Lille (Ilévia), Rouen (Astuce), Nice (Lignes d'Azur), Tours (Fil Bleu), Le Havre (LiA), Angers (Irigo), Brest (Bibus), and many smaller networks — any dataset of the catalogue with both a GTFS file and a GTFS-RT feed. More networks can be added as providers: see [Adding a network](#adding-a-network).
@@ -365,7 +375,14 @@ Copy `custom_components/public_transport/` to `/config/custom_components/public_
 
 **Settings → Devices & services → Add integration → Public Transport**, then:
 
-1. **Network**: STAR, Île-de-France Mobilités, TCL, CTS, or **GTFS-RT** for any other network. STAR works without a key; IDFM (PRIM key), TCL (`login:password` of a data.grandlyon.com account) and CTS (open data token) need their free key.
+1. **Network**: STAR, Île-de-France Mobilités, TCL, CTS, **ODPT**, **GTFS-JP**, **Seibu**, **JR East**, **Osaka Metro**, **Kobe Municipal Subway** or **Subway open data** for Japan, or **GTFS-RT** for any other network. STAR works without a key; IDFM (PRIM key), TCL (`login:password` of a data.grandlyon.com account) and CTS (open data token) need their free key.
+   - **ODPT**: a menu asks what to follow, **Departures at a station** (choose the operator in the list — the ones that need a key say so, and the key is typed on this first step — then wait while its timetable is downloaded and read) or **A journey between two stations** (see [Journeys](#journeys)).
+   - **GTFS-JP**: the same menu; the operators of the list need no key (see [GTFS-JP (Japan)](#gtfs-jp-japan)).
+   - **Seibu**: the same menu, with no key; its stations are searched at once, and its timetable pages are read from the official website only once a station or a journey is chosen (see [Seibu (Japan)](#seibu-japan)).
+   - **JR East**: the same menu, with no key; its stations are searched at once, and its timetable pages are read from the official website only once a station or a journey is chosen (see [JR East (Japan)](#jr-east-japan)).
+   - **Osaka Metro**: the same menu, with no key; its stations are searched at once, and its timetable pages are read from the official website only once a station or a journey is chosen (see [Osaka Metro (Japan)](#osaka-metro-japan)).
+   - **Kobe Municipal Subway**: the same menu, with no key; its stations are searched at once, and its timetable pages are read from the official website only once a station or a journey is chosen (see [Kobe Municipal Subway (Japan)](#kobe-municipal-subway-japan)).
+   - **Subway open data**: the same menu, with no key; choose Fukuoka or Nagoya in the list, and wait while its timetable is downloaded and read (see [Subway open data (Japan)](#subway-open-data-japan)).
    - **GTFS-RT**: type a city or a network name (`Toulouse`, `Tisséo`…), choose the network in the list, and wait while its timetable is downloaded and read (up to a minute for a big network).
 2. **Stop**: type part of its name (`Républ`, `Gares`…).
 3. **Choose the stop**: stops of the same name are the platforms of each direction; the bus lines serving each one and the destinations of its next departures (→) are listed after its name, so you can tell them apart (a metro station has one platform per direction).
@@ -382,6 +399,7 @@ Options (**Configure** button):
 | Lines | the lines chosen | Lines followed at this stop; each one has its own sensor |
 | Update interval | 60 s | 30 s to 10 min. Active entries share the shortest active interval on their network |
 | Pause updates | Off | Whole weekdays, daily start/end times and inclusive dates, per entry |
+| Alert sources | The network's | Where this entry's alerts come from: the network, Ekispert, NAVITIME, phone notifications; see [Alert sources](#alert-sources) |
 | Departures kept | 6 | Coming departures in the stop sensor's attributes, which the card shows |
 | API key | none | Required by IDFM, TCL and CTS; for STAR, it only raises the daily quota of the open data API (free account on data.explore.star.fr) |
 | Bike stations and park-and-rides | none | STAR: the bike-share stations and park-and-rides to follow with the stop, nearest first (within 3 km of the stop, distance shown); each one gets a sensor and shows on the card. They are only fetched while one is followed, with the departures |
@@ -415,6 +433,71 @@ actions:
       message: "C4 to {{ state_attr('sensor.star_republique_line_c4', 'destination') }} in 5 minutes"
 ```
 
+### Journeys
+
+A journey entry follows the trains from one station to another, with the changes, between the networks of several companies. It is offered by the providers that allow it, for now **ODPT**, **GTFS-JP**, **Seibu**, **JR East**, **Osaka Metro**, **Kobe Municipal Subway** and **Subway open data** (Japan): the networks there are small enough to be searched in memory, which a national network is not.
+
+1. **Network**: ODPT, GTFS-JP, Seibu, JR East, Osaka Metro, Kobe Municipal Subway or Subway open data, then **A journey between two stations** in the menu. The key of the ODPT companies that need one is typed here; a journey over GTFS-JP companies alone needs none. Start from either provider: the companies of both are in the list, and a journey may mix them (a key asked for after the choice is typed on this step, which then offers the same choice again).
+2. **Companies**: tick the companies whose trains the journey may take (Toei Subway, Tokyo Metro, Kumamoto City Tram, Nagoya Municipal Subway…); the ones marked *(API key)* need the ODPT key. Their timetables are downloaded, and read once (Seibu's has no file: its pages are read when the stations are chosen, see below).
+3. **Departure** then **arrival**: type part of the name of the station, and choose it in the list. Stops of the same name close to each other (800 m at most), whatever their company, are one station; the choice names its companies and lines. The arrival must differ from the departure, and a train must take one from the one to the other within the day ahead. The way back is another entry.
+4. **Reading the pages** (a journey with Seibu, JR East, Osaka Metro or the Kobe subway): the timetable pages of the stations the journey may use are read from the website, which can take a few minutes (a progress is shown); see [Seibu (Japan)](#seibu-japan), [JR East (Japan)](#jr-east-japan), [Osaka Metro (Japan)](#osaka-metro-japan) and [Kobe Municipal Subway (Japan)](#kobe-municipal-subway-japan).
+
+The entry is a device *Departure → Arrival*:
+
+| Entity | State | Main attributes |
+|---|---|---|
+| `sensor.departure_arrival_next_journey` | Departure of the next journey (timestamp) | `journeys` (departure, arrival, duration in minutes, `changes`, and its `legs`: train or walk, line, colors, company, direction, station and time of each end, real time, delay, train number), `departures` (the same shape as a stop's, for the card: the first train of each journey, towards the arrival station), `origin`, `destination`, `networks`, `lines`, `alerts`, `stale`, `last_error` |
+| `sensor.departure_arrival_arrival` | Arrival of the next journey (timestamp) | `departure`, `duration`, `changes` |
+| `binary_sensor.departure_arrival_traffic_alert` | `on` while an alert concerns a line the coming journeys ride | `level`, `alerts` |
+
+The card shows the journey sensor like a stop's (its legs are only in the attributes for now). The journeys are the ones leaving within 3 hours, else the first ones of the next 24 hours.
+
+- **How a journey is chosen**: the one that arrives first, counting 5 minutes for each change, then the latest departure for that arrival; the next ones start after it. At most 5 trains. A change at the same stop takes a minute; a walk (120 s plus 1 m/s) joins stops 400 m apart, 800 m when they bear the same name, whatever their company.
+- **Real time**: the trip updates of each company move the times, cancel trains and skip stops, so that a delay can make a change fail and change the journey. A company whose feed fails is read from its timetable.
+- **Options** (**Configure**): update interval, journeys kept (5 by default), pause, and the API key (also to add one afterwards). The key goes to `api.odpt.org` only, never to the servers of GTFS-JP, of a company's real time or of any other one. The timetables are shared with the stops of the same company, and kept in memory for yesterday, today and tomorrow only.
+
+### Alert sources
+
+Each entry (a stop, or a journey) chooses where its alerts come from. The choice is the **Alert sources** field of its options (**Configure**), always shown and always editable; an entry made before the choice existed keeps the alerts of its network, as it always had, and **no other source is on by itself**. Several sources can be ticked: the alerts are united, each one carries the name of its source (`source`), and `stale` is `true` while that source is down and the alert is the last one it gave. Ticking none gives no alert.
+
+| Source | What you give | Notes |
+|---|---|---|
+| The network's own (default) | nothing, or the network's key | The alerts of the network's feed, ODPT included |
+| **Ekispert** (駅すぱあと) | your Ekispert key and the lines to watch | `rescuenow` traffic information of the Ekispert REST API |
+| **NAVITIME** | the host and the client ID of your contract, and the line links | Direct contract only |
+| **Phone notifications** | the *Last notification* sensor of the Android app, the apps, words by line | Android only |
+
+Rules every source follows:
+
+- **Keys are secrets**: typed in password fields, kept out of the logs, the error messages and the diagnostics, and never in an address that is logged. The text of a failure never quotes the address of the request.
+- **One request per key** for all the entries that use it (Ekispert: the lines of every entry in one call; NAVITIME: one call per line link), every 30 minutes by default, settable from 5 minutes. Every call counts in a quota or is paid for. Nothing is asked while the entry is paused (see *Pause updates*), and a request that fails is not repeated before the next interval. Saving the options of an entry reloads it without a new request while the last answer covers its lines and is fresh; an entry added later with other lines costs one more call.
+- **A source that is down** keeps its last alerts, marked stale, and tells its error in the diagnostics; it never holds back the departures or the other sources.
+- **No alert received never means normal traffic**: nothing here tells that a train is on time (Ekispert, for one, broadcasts from 15 minutes of delay for the JR lines around Tokyo, 30 minutes elsewhere).
+- **Watching a usual journey** (a journey's option, off by default): days and a time range (which may pass midnight; the weekday is the one the range starts on), one check when the range opens, then every interval. Outside the range nothing is asked of a source with a key. The notifications of the phone arrive by themselves. The traffic alert sensor of the journey turns `on` as for any alert; sending the message stays an automation of yours, for example:
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.departure_arrival_traffic_alert
+    to: "on"
+actions:
+  - action: notify.mobile_app_phone
+    data:
+      title: "Traffic alert on your journey"
+      message: >
+        {% for alert in state_attr('binary_sensor.departure_arrival_traffic_alert', 'alerts') %}
+        {{ alert.source }}: {{ alert.title }}{% if alert.stale %} (last known){% endif %}
+        {% endfor %}
+```
+
+**Ekispert.** The alert function is **not among the free functions** of the [Ekispert API](https://docs.ekispert.com/v1/le/api/) (checked on 23 December 2026): it needs a paid key (5,500 yen for 5,000 calls), and the free terms limit the use to a website or the like. An HTTP 403 means a key that is refused or a function that is not in its contract, and says so. Opening the form with a key lists the lines of the service (one call, counted); the codes can also be typed. The answer may hold no information, one as an object, or an array: all are read.
+
+**NAVITIME.** Its traffic information (`operation_train`) is an option of a direct contract, on quote, and is not on RapidAPI. The signature of its requests is not published, so **only the access limited by IP address, which asks for none, can be used**: no key is sent. The last announcement of each thread is kept, and a thread whose last announcement says in its `condition` that the service is back to normal (平常運転) is closed. Ekispert's alerts close the same way on their `status`.
+
+**Phone notifications.** The Home Assistant Android app's *Last notification* sensor holds only the last notification, so its changes are listened to. The apps are chosen by their package; a notification of any other app is **never read, kept or logged** (only its package is looked at). Rules, one a line, are `Name = word, word`: a notification of a chosen app holding a word raises an alert named *Name* (attached to the followed line of that name, if any). The alert lasts 2 hours by default from the time the notification was posted, or stops on a notification with 平常運転, 運転再開 or 平常 (not when it only says the resumption is expected, as in 運転再開見込み). A notification that was already there when Home Assistant started, or that was posted longer ago than the duration, raises nothing.
+
+**Not tried for real.** The sources that need a key were built from the providers' documentation and tested with simulated answers only: they have **not been tried against Ekispert or NAVITIME**. Check them with your own key before relying on them.
+
 ### Refresh action
 
 ```yaml
@@ -432,6 +515,7 @@ Errors are translated in the Home Assistant language.
 | `custom:public-transport-card` | Full card: illustrated banner, the next departure and its approach bar, tabs per stop, the following departures, traffic alerts |
 | `custom:public-transport-mini-card` | Compact card: the banner tells the next departure of all its stops, with its approach bar; the button at the top right opens the full card in place, a click outside folds it back |
 | `custom:public-transport-mobility-card` | [Bikes and P+R card](#bikes-and-pr-card): bike-share stations and park-and-rides without the departures, one row per station |
+| `custom:public-transport-map-card` | [Network map card](#network-map-card): the lines drawn like a metro map over the city, with trains that move; a tap on a train or a station gives its times |
 
 ### Visual editor
 
@@ -510,9 +594,46 @@ title: P+R
 
 Every option is in the visual editor.
 
+### Network map card
+
+`custom:public-transport-map-card` draws the lines and stations of your stops and journeys like a metro map, with the city beneath and a dot for each train on its way:
+
+- the positions are **estimated from the timetable**, corrected with the real-time delays where the network gives them: they are not GPS positions, and the card always says so
+- a tap on a train tells its line, its destination, its delay and the times of its next stations, down to the terminus
+- a tap on a station tells its next trains: line, destination, time and delay
+- several stops, of one or several companies, share a map (three networks at most), and `lines` keeps the lines you choose
+- the buttons, a pinch, or Ctrl and the wheel zoom; a drag or the arrow keys move the map
+- the stations of the Japanese networks have their name in both scripts, where the network gives them
+- a train whose place is not sure (known at one station only) is not drawn: the card gives their number
+- the city comes from Home Assistant's own map tiles, © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors: it needs Home Assistant 2026.12 or later, and without it the lines are drawn on a plain ground. Home Assistant asks for the tiles of the area shown; `background: none` asks for none
+- the stations are near their true place, moved a little so that the lines stay straight and readable
+- the card makes no request to the transport network. For Seibu, JR East, Osaka Metro and the Kobe subway, it shows the pages already read for the stations you follow
+- it stops while it is off screen; with reduced motion, the dots jump every few seconds
+
+It needs a network whose timetable is kept by the integration: GTFS, GTFS-JP, ODPT, Seibu, JR East, Osaka Metro, the Kobe subway and the subway open data. With STAR, Île-de-France Mobilités, TCL and CTS it says that there is none, and a very large network is not drawn.
+
+```yaml
+type: custom:public-transport-map-card
+entities:
+  - sensor.republique_next_departure
+  - sensor.gares_next_departure
+scope: lines
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `entities` | — | A sensor of each stop or journey to show |
+| `entity` | — | The same, for one stop |
+| `entry_id` | — | The integration's entry, instead of `entities` |
+| `lines` | — | The lines to draw, among those of the networks followed: pick them in the visual editor. Without it, those of `scope` |
+| `scope` | `lines` | `lines`: the lines of the stop or journey; `network`: the whole network, the busiest lines first |
+| `background` | `map` | `map`: the city beneath the lines; `none`: a plain ground |
+| `title` | `Network map` | Card title |
+| `language` | Auto | Force the language, as on the departures' card |
+
 ### Banner
 
-Both cards open on a 90px illustrated banner: the stop's name (full card) or the next departure (mini card) on the sky, a city stop at the right — buildings, the platform, the stop's display with the line and its countdown, and the bus, train, metro or tram in its line color — over a road or a track that runs under the whole width. The round icon and the stop's display tell the status:
+The full card and the mini card open on a 90px illustrated banner: the stop's name (full card) or the next departure (mini card) on the sky, a city stop at the right — buildings, the platform, the stop's display with the line and its countdown, and the bus, train, metro or tram in its line color — over a road or a track that runs under the whole width. The round icon and the stop's display tell the status:
 
 | Status | Icon | Scene |
 |---|---|---|
@@ -578,6 +699,12 @@ Bike stations and park-and-rides on their own (the bikes and P+R card): a gauge 
 | Light | Dark |
 |---|---|
 | <img src="https://raw.githubusercontent.com/juju35/ha-public-transport/main/screenshots/mobility-card.png" alt="bikes and P+R card" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-public-transport/main/screenshots/mobility-card-dark.png" alt="bikes and P+R card dark" width="400"> |
+
+The network map: the lines of a stop drawn like a metro map, a dot for each train on its way (here without the city beneath, `background: none`).
+
+| Light | Dark |
+|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-public-transport/main/screenshots/map-card.png" alt="network map card" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-public-transport/main/screenshots/map-card-dark.png" alt="network map card dark" width="400"> |
 
 A delayed bus: the icon turns amber and the stop's display shows the delay.
 
@@ -668,6 +795,122 @@ The catalogue is the [transport.data.gouv.fr API](https://transport.data.gouv.fr
 - Alerts come from the service alerts feed, when there is one; an alert on a stop concerns the lines serving it.
 - The GTFS-RT protocol buffers are read by a small built-in decoder: no extra dependency.
 
+### ODPT (Japan)
+
+The [Public Transportation Open Data Center](https://www.odpt.org) publishes the GTFS timetables, and for some operators the GTFS-RT feeds, of the trains and subways of Japan. The provider is the GTFS-RT one with a list of operators built in:
+
+| Operator | Area | Key | Real time | Alerts |
+|---|---|---|---|---|
+| Toei Subway | Tokyo | No | Trip updates | Yes |
+| Tokyo Metro | Tokyo | Yes | No | Yes |
+| Tsukuba Express | Tokyo, Ibaraki | Yes | No | Yes |
+| Rinkai Line | Tokyo | Yes | No | Yes |
+| Tama Monorail | Tokyo | Yes | No | Yes |
+| Yokohama Municipal Subway | Yokohama | Yes | Trip updates | Yes |
+| Kyoto City Subway | Kyoto | Yes | No | No |
+
+- **Key**: create a free account on [developer.odpt.org](https://developer.odpt.org), then a consumer key, and type it in the **API key** field of the first step. It is sent as the `acl:consumerKey` parameter to `api.odpt.org` only, never to the public server Toei is on, and is kept out of the diagnostics, the logs and the error messages. A key the server refuses sends you back to that step.
+- **Names**: Japanese in the data, English in its `translations.txt`: the integration shows Japanese when Home Assistant is in Japanese and English otherwise, and finds a stop by its name in any language (`Kasuga`, `春日`, `かすが`).
+- **Credit**: the entities carry the credit the licences ask for — for Toei, *Bureau of Transportation, Tokyo Metropolitan Government / Association for Open Data of Public Transportation (CC BY 4.0)*; for the others, *Public Transportation Open Data Center*. The accuracy and completeness of the data are not guaranteed: do not contact the operators about it.
+- **Not included**: Tokyu, Odakyu, Keio, Tobu and Keikyu, whose ODPT data is published under a limited licence. Seibu and JR East are not in ODPT either, but are providers of their own, built on their timetable pages: see [Seibu (Japan)](#seibu-japan) and [JR East (Japan)](#jr-east-japan).
+
+### GTFS-JP (Japan)
+
+The [GTFS Data Repository](https://gtfs-data.jp) (GTFS/GTFS-RT Open Data Repository of Japan) gathers the open data of local operators. The provider is the GTFS-RT one with a list of networks built in, as for ODPT, and needs **no key**: the timetable of each network is the file of the day the repository serves (`feed.zip?rid=current`).
+
+| Network | Area | Licence | Real time |
+|---|---|---|---|
+| Konan Railway | Aomori | CC BY 4.0 | No |
+| Yamagata Railway (Flower Nagai Line) | Yamagata | CC BY 4.0 | No |
+| Toyama Chiho Railway city tram | Toyama | CC0 1.0 | Trip updates |
+| Manyosen | Takaoka, Toyama | CC0 1.0 | Trip updates |
+| Akechi Railway | Gifu | CC BY 4.0 | No |
+| Ise Railway | Mie | CC BY 4.0 | No |
+| Asa Coast Railway (DMV) | Tokushima, Kochi | CC BY 4.0 | No |
+| Tosaden Kotsu tram | Kochi | CC BY 4.0 | No |
+| Kumamoto City Tram | Kumamoto | CC BY 2.1 JP | No |
+| Kumamoto Electric Railway | Kumamoto | CC0 1.0 | No |
+
+- **Real time**: for the two trams of Toyama only; the other networks show their timetable (marked as such). When a real-time feed is empty or down, the timetable is shown too.
+- **Alerts**: none of these networks publishes any.
+- **Modes**: the Toyama city tram declares its lines as buses in its data; the integration shows them as trams. The DMV of the Asa Coast Railway, a vehicle for road and rail, is a bus in the data and stays one.
+- **Names**: in Japanese in the data, and in English where the operator provides it (`translations.txt`); some networks give the kana only, or hardly any English, and show then the Japanese name in English too. The search finds a stop by its Japanese name, its kana or its English name (`弘前`, `ひろさき`, `Hirosaki`). A line with no short name is shown by its long name, else by the id of its route.
+- **Journeys**: these networks combine with each other and with the ODPT ones, in one journey (see [Journeys](#journeys)); the ODPT key, if there is one, is sent to the ODPT server only.
+- **Credit**: the entities carry the data's holder, *GTFS Data Repository* and the licence of the network, for instance *Hirosaki City (弘前市) / GTFS Data Repository (CC BY 4.0)*.
+
+### Seibu (Japan)
+
+Seibu Railway publishes no open data. Its timetables are on the official website, [seibu.ekitan.com](https://seibu.ekitan.com), one page for each station and direction: this provider reads those pages itself, for the private use of your household, and makes a timetable of them. This integration is not linked to Seibu. All the 92 stations and 12 lines of Seibu Railway can be chosen (the Ikebukuro, Chichibu, Yurakucho, Sayama, Shinjuku, Haijima, Kokubunji, Tamako, Tamagawa, Toshima, Seibuen and Yamaguchi lines), for departures or for a journey, including changes to the ODPT and GTFS-JP networks. It needs **no key**.
+
+- **Only the pages that are needed**: the search of a station, and its lines, need no page. A followed station reads its own pages (both directions, every line); a journey reads those of the stations on the possible ways from the departure to the arrival, in the direction of the way, changes included — and, when it ends on another company's network, those toward the stations where a change is possible (the stops a walk away from the other company's). That can be a few dozen pages, read once, under a progress in the form. Nothing is read for the rest of the network.
+- **Politely**: one request at a time, at least 2 seconds apart, for all the entries together; the integration says who it is in its `User-Agent`. The pages are kept for 7 days, in `.storage/public_transport/seibu.pages`, shared by all the entries (a new entry reads only what is missing, and removes nothing); older ones are read again a few at a time with the daily update, and one that is 30 days old is no longer used. A page that cannot be read, or that shows no departure where it showed some (the site changed), keeps its last version and a warning goes to the log; no time is ever guessed. An answer 403 or 429 stops every reading from the site for 24 hours (longer if it asks for longer), says so in the log, and the timetable stays as it was last read; nothing works around it.
+- **Scheduled times only**: no real time and no delays, no alerts, no platform (the pages show none). The type of the train goes with its destination (*Express Seibu-Shinjuku*), and its number is the train number.
+- **Days**: the weekdays, and the Saturdays, Sundays and national holidays (the site's 平日 and 土休日, the two tabs of a page); the holidays are calculated by the integration (2022 to 2099). From December 30 to January 3 the holiday timetable runs, as Seibu announces it for 2026–27; the extra trains of events are not known: check the website for those days.
+- **Trains across the pages**: a page lists the departures of a station only; a train is followed from page to page by its identifier (the same number, the same direction, the same destination, a next call within an hour). Its arrival at its destination, which is on no page of that direction (the end of a line, or where the train ends), is **estimated** from the running time other trains take between the last station read and the destination (a train that ran it the other way, plus a minute, when none did). The arrival at Kotake-mukaihara of a train that goes on to the Tokyo Metro is estimated the same way. Checked against the train pages of the website, on 123 trains ending at a station, the estimates were within a minute for 86 % of them, up to 7 minutes early and 9 late for the others (mostly limited expresses into Ikebukuro, and the end of the Chichibu line). A train with no known running time keeps its departures and shows no arrival.
+- **Names**: Japanese, English and kana, from the website and from [Wikidata](https://www.wikidata.org) (CC0), which gives the coordinates of the stations too (needed for the walks of a change); a station is found by its name in any of them (`所沢`, `ところざわ`, `Tokorozawa`). Nerima has no kana in Wikidata, and is found by the others.
+- **Credit**: the entities carry *Timetables of Seibu Railway read from seibu.ekitan.com by this installation, for private use. Scheduled times only; not affiliated with Seibu*.
+
+### JR East (Japan)
+
+JR East publishes no open data. Its timetables are on the official website, [timetables.jreast.co.jp](https://timetables.jreast.co.jp), one page for each station, line, direction and kind of day: this provider reads those pages itself, for the private use of your household, and makes a timetable of them. This integration is not linked to JR East. All the 1,674 stations and the lines of the website's station search can be chosen (the Yamanote, Chuo, Keihin-Tohoku, Saikyo, Tokaido, Joban, Tohoku, Joetsu lines, the Shinkansen…: 77 lines, 81 parts), for departures or for a journey, including changes to the ODPT, GTFS-JP, Seibu and subway networks. It needs **no key**. Only `timetables.jreast.co.jp` is read, never `www.jreast.co.jp`.
+
+- **Only the pages that are needed**: the search of a station, and its lines, need no page. A followed station reads its index (the page that lists its lines and directions, with the address of each timetable page) and all its timetable pages (every line and direction, weekdays and Saturdays, Sundays and holidays): a big station has a few dozen. A journey reads the index and the pages of the station where it starts, of the stations where it changes line and of the station where it ends — not those between — and, at each, the directions that go along the way (the stations a direction names, against the order of the lines of the website's search); a direction that cannot be told is read all the same. When it ends on another company's network, it reads toward the three nearest stations where a change to it is possible (the stops a walk away from the other company's). A few dozen pages, read once, under a progress in the form. Nothing is read for the rest of the network.
+- **Politely**: one request at a time, at least 2 seconds apart, for all the entries together; the integration says who it is in its `User-Agent`. The pages are kept for 7 days, in `.storage/public_transport/jreast.pages`, shared by all the entries (a new entry reads only what is missing, and removes nothing); older ones are read again a few at a time with the daily update, and one that is 30 days old is no longer used. A page that cannot be read, or that shows no departure where it showed some (the site changed), keeps its last version and a warning goes to the log; no time is ever guessed. An answer 403 or 429 stops every reading from the site for 24 hours (longer if it asks for longer), says so in the log, and the timetable stays as it was last read; nothing works around it. The addresses of the timetable pages hold the month of the timetable: they are always taken from the index, never worked out, and a page that is gone (404) makes the index be read again.
+- **Scheduled times only**: no real time and no delays, no alerts. The type of the train goes with its destination (*Rapid Kawagoe*; a plain train shows its destination), and its number is the train number when the page of the train was read. The Shinkansen and the limited expresses are there, with their names.
+- **Days**: the weekdays (平日), and the Saturdays, Sundays and national holidays (土曜・休日); the holidays are calculated by the integration (2022 to 2099). From December 30 to January 3 the holiday timetable runs: that is what the calendars of the pages of two trains read on 2026-12-23 say (a weekday train does not run on those days, a holiday train does), not an announcement of JR East; check the website for those days and for the trains added for events.
+- **Trains across the pages are joined exactly**: a departure links to the page of its train, whose number is the same at every station (on 2026-12-23, 342 of the 381 weekday trains of the pages of Shinjuku read for a journey from Ikebukuro were on those of Ikebukuro under the same number; the others start at Shinjuku). The pages are joined by that number and the kind of day, with no guessing: a departure whose link has no number is a train of its own, and a train that goes round a loop (the Yamanote) is one trip for each lap.
+- **Where a train ends its run**: it shows no departure at its last station, and the arrival is on the page of the train. Up to 12 pages of trains are read for a journey and for a renewal of the pages (the trains that end at the stations of the journey, then those whose days are not daily, the soonest first when the choice is made; it is kept for 7 days, on disk, so that planning the journey again or restarting reads no other train pages), and they say the arrival of those trains exactly; for the others it is **estimated** from the shortest time the trains of the same type take between the same two stations (read at both), as for Seibu, and a train with no such time keeps its departures and shows no arrival. Checked on the website on 2026-12-23, Ikebukuro to Shinjuku, on five trains of the Saikyo line that end at Shinjuku (their pages read for the check): the estimate was right for three, and one minute early for two. A Yamanote train (two laps in one page) was joined as the page says (Ikebukuro 18:13, Shinjuku 18:22).
+- **Trains that do not run every day** (those the legend marks 運転日注意, and the like): they are not shown as daily. Their days are those of the calendar of the page of the train (four months ahead), when it was read; otherwise the train is left out (the number is in the diagnostics: `trains_left_out`). A mark that says nothing of the days (● starts here, ■ a changed time) is only read, and what a mark means is always what the legend of that page says: it is read on every page.
+- **Names and places**: the names and the kana are the website's, the English names and the coordinates are [Wikidata](https://www.wikidata.org)'s (CC0), matched on the name and the prefecture (a station found twice by the same name, within 8 km of its neighbours, is the one near them). One station has no place there and no English name (文挾, on the Nikko line: it can be chosen, and no walk goes to or from it), and four lines no English name. A station is found by its name in any of them (`新宿`, `しんじゅく`, `Shinjuku`).
+- **The order of the lines** is the website's: the list of stations of a line, which has the branches of a few lines at the end (the Narita Line's two branches, after Shisui and Narita-Kuko, are jumps of 11.2 and 8.6 km that were not cut), and some lists give the main stops only (the Tokaido Line from Kawasaki to Yokohama to Totsuka, the Yokosuka Line from Shin-Kawasaki to Yokohama: 10 km jumps that are stations of the list, not gaps). The Yamanote line's list has its ends apart (Osaki and Shinagawa): the map of the lines, which tells the pages a journey reads, closes it (Wikidata gives them as adjacent stations), the list that makes the timetable does not. Where two neighbours of a list were more than 15 km apart and Wikidata does not give them as adjacent, the list is cut in two: the Shin'etsu Main Line (Yokokawa-Shinonoi and Nagano-Naoetsu, two gaps that really are), the Suigun Line (Koriyama-Minami-Sakade) and the Nambu Line (Tachikawa-Hamakawasaki); the part after the cut is not joined to the part before it. A journey over a line the lists have not (the Shonan-Shinjuku Line, whose trains run on the lists of the Saikyo, Tokaido and Tohoku lines) finds the cheapest way over the others.
+- **Credit**: the entities carry *Timetables of JR East read from timetables.jreast.co.jp by this installation, for private use. Scheduled times only; not affiliated with JR East*. The website's terms of use are on `www.jreast.co.jp`, which does not answer to a program: they were not read by the author, and no prohibition is on the timetable pages. Check them for your own use.
+
+### Osaka Metro (Japan)
+
+Osaka Metro publishes no open data. Its timetables are on the official website, [kensaku.osakametro.co.jp](https://kensaku.osakametro.co.jp/timetable/ja/sp/subway/dia/rail/10), one page for each station, line and direction (the weekdays and the Saturdays, Sundays and holidays together, in the two tabs of a page): this provider reads those pages itself, for the private use of your household, and makes a timetable of them. This integration is not linked to Osaka Metro. All the 114 stations of the nine lines can be chosen (Midosuji, Tanimachi, Yotsubashi, Chuo, Sennichimae, Sakaisuji, Nagahori Tsurumi-ryokuchi and Imazatosuji, and the New Tram, which the site calls ニュートラム), for departures or for a journey, including changes to the other networks of Japan. It needs **no key**.
+
+- **The Kita-Osaka Kyuko Railway**: the Midosuji line runs on to the Kita-Osaka Kyuko Railway (北大阪急行電鉄, another company: the stations from 箕面萱野 to 緑地公園, M06 to M10), and the website has one timetable for both, "御堂筋・北大阪急行線" (line 1019). They are one line here too, named so, so that a journey can go from Umeda to Senri-Chuo; the operator of those five stations is Kita-Osaka Kyuko, not Osaka Metro.
+- **Only the pages that are needed**: the search of a station, and its lines, need no page. A followed station reads its own pages (both directions, every line). A journey reads the pages of the stations along the way from the departure to the arrival, in the direction of the way, changes included, and (when it ends on another company's network) those toward the stations where a change is possible. The stations between are needed: the departures are joined from station to station. That is a few dozen pages at most, read once, under a progress in the form. Nothing is read for the rest of the network.
+- **Politely**: one request at a time, at least 2 seconds apart, for all the entries together; the integration says who it is in its `User-Agent`. The pages are kept for 7 days, in `.storage/public_transport/osaka-metro.pages`, shared by all the entries (a new entry reads only what is missing, and removes nothing); older ones are read again a few at a time with the daily update, and one that is 30 days old is no longer used. A page that cannot be read, or that shows no departure where it showed some (the site changed), keeps its last version and a warning goes to the log; no time is ever guessed. An answer 403 or 429 stops every reading from the site for 24 hours (longer if it asks for longer), says so in the log, and the timetable stays as it was last read; nothing works around it.
+- **Scheduled times only**: no real time and no delays, no alerts, no platform; the pages show the destination of each departure (a mark, explained by the legend under the table, which is read on every page) and no train number.
+- **Days**: the weekdays (平日) and the Saturdays, Sundays and national holidays (土・日・休日); the holidays are calculated by the integration (2022 to 2099). From December 30 to January 3 the holiday timetable runs, as Osaka Metro announces it for 2026–27 ([the notice](https://subway.osakametro.co.jp/guide/relief_service/2026_2027_nenmatsunenshi_dia.php), read on 2026-12-23: the 28th and 29th and January 4 are weekdays); there is no all-night service on New Year's Eve. The timetable pages said *2025-10-14* when this was written.
+- **Trains from the departures**: as for Nagoya, the pages give the departures at each station, not the trains. They are joined from station to station where the integration is sure (the same order, the same destination, a time between them that stays in a narrow range learned from the data), and a line joined below 95 % of its departures would be left as departures alone. Over the five stations from Umeda to Namba, on the real pages of 2026-12-23, all of the 2,400 departures that go on (weekdays and holidays) were joined. A journey reads the stations along its way, not the whole line, so the joining is of those only. The arrival of a train at the last station of its line, which shows no departure of its own, is **estimated** from the running time of the other direction, plus a minute (the pages of the other direction for the last stations are read for it); the end of a line has a page one way only, but two where the trains go on to another company (Tenjinbashisuji 6-chome toward the Hankyu line, Nagata toward the Kintetsu line; the direction pages were checked on eight line ends and one station of each line, the others follow the same pattern).
+- **Names**: Japanese as the website writes them, English and kana from [Wikidata](https://www.wikidata.org) (CC0), which gives the coordinates too (needed for the walks of a change), matched on the code of the station on its line; a station is found by its name in any of them (`梅田`, `うめだ`, `Umeda`). Five stations have no kana there (なかもず, 天下茶屋, 天王寺, 玉造, 鴫野) and one no place and no English name (鴫野, Shigino): they are found by their other names, and no walk goes to or from 鴫野.
+- **Credit**: the entities carry *Timetables of Osaka Metro read from kensaku.osakametro.co.jp by this installation, for private use. Scheduled times only; not affiliated with Osaka Metro*. The website's terms ([当サイトについて](https://www.osakametro.co.jp/site_info.php), read on 2026-12-23) allow copying for private use and ask to be consulted beforehand for any other: this is for the private use of your household, and nothing read is redistributed; the site has no robots.txt.
+
+### Kobe Municipal Subway (Japan)
+
+The Transportation Bureau of the City of Kobe publishes no open data of its subway timetables, only the pages of its website, [kotsu.city.kobe.lg.jp](https://kotsu.city.kobe.lg.jp/subway/timetable/): one page for each station, with a tab for each direction and the weekdays and the Saturdays, Sundays and holidays in two tables. This provider reads those pages itself, for the private use of your household, and makes a timetable of them. This integration is not linked to the City of Kobe. All the 27 stations of the two lines can be chosen (the Seishin-Yamate line with the Hokushin line, 西神・山手線 and 北神線, from Tanigami to Seishin-chuo, and the Kaigan line, 海岸線), for departures or for a journey, including changes to the other networks of Japan. It needs **no key**.
+
+- **Only the pages that are needed**: the search of a station, and its lines, need no page. A followed station reads its own page (both directions). A journey reads the pages of the stations along the way from the departure to the arrival, changes included (the stations between are needed: the departures are joined from station to station), and (when it ends on another company's network) those toward the stations where a change is possible. At most a few dozen pages, read once, under a progress in the form. A change from one line to the other is at Sannomiya (S03, to Sannomiya-Hanadokeimae, K01: a walk of about 350 m, two stations on the website) or at Shin-Nagata (S09 and K10: one place, two stations on the website).
+- **Politely**: one request at a time, at least 2 seconds apart, for all the entries together; the integration says who it is in its `User-Agent`. The pages are kept for 7 days, in `.storage/public_transport/kobe-subway.pages`, shared by all the entries (a new entry reads only what is missing, and removes nothing); older ones are read again a few at a time with the daily update, and one that is 30 days old is no longer used. A page that cannot be read, or that shows no departure where it showed some (the site changed), keeps its last version and a warning goes to the log; no time is ever guessed. An answer 403 or 429 stops every reading from the site for 24 hours (longer if it asks for longer), says so in the log, and the timetable stays as it was last read; nothing works around it. The website's `robots.txt` closes `/wp-admin/` only; no terms of use were found on the pages read.
+- **Scheduled times only**: no real time and no delays, no alerts, no platform. The pages give the destination of each departure by a mark glued to its minute (`●43`, `▼9`); what a mark means is what the legend under the table of that direction says (`▼：名谷行 無印：西神中央行`), read for each direction of each page, and never a symbol's own meaning. The legends also give the English names of the destinations (*Seishin-chuo*), which the entities show.
+- **Days**: the weekdays (平日) and the Saturdays, Sundays and national holidays (土日・祝日); the holidays are calculated by the integration (2022 to 2099). From December 30 to January 3 the holiday timetable runs, as the Transportation Bureau announces it for 2026–27 (the notice [年末・年始期間ダイヤのお知らせ](https://kotsu.city.kobe.lg.jp/news/information/bus/winter-holiday-timetable/), whose table is an image, read on 2026-12-23: the 28th and 29th and January 4 are weekdays).
+- **Which way a tab is**: from the stations its label names against the place of the station of the page on its line (`谷上方面行` at Shin-Kobe goes toward the beginning, `三宮・名谷・西神中央方面行` toward the end), never from the place of the tab; a label that does not tell makes the page unreadable.
+- **Trains from the departures**: as for Nagoya and Osaka, the pages give the departures at each station, not the trains. They are joined from station to station where the integration is sure (the same order, the same destination, a time between them that stays in a narrow range learned from the data); a train does not go further than its destination (a train to Myodani ends there), and a line joined below 95 % of its departures would be left as departures alone. Over the seven stations from Sannomiya to Shin-Nagata, on the real pages of 2026-12-23, all of the 3,900 departures that go on (both directions, weekdays and holidays) were joined. A journey reads the stations along its way, not the whole line, so the joining is of those only. A page holds both directions, so the arrival of a train at the end of a line, which shows no departure there, is estimated from the running time of the other direction, plus a minute, with no other page. The Transportation Bureau's own table of the times between stations ([所要時間](https://kotsu.city.kobe.lg.jp/subway/timerequired/), read once on 2026-12-23) agrees with the joined trains: from Sannomiya to Shin-Nagata it says 13 minutes and the trains take 11 to 13 (median 11, from departure to departure); to Kenchomae 2 (1 to 2), Okurayama 4 (3 to 4), Minatogawa-koen 6 (5 to 6), Kamisawa 8 (7 to 8) and Nagata 10 (8 to 10): never longer than the table, and one minute shorter in the middle, as the table counts the stop.
+- **Names**: Japanese as the website writes them (some with what is in brackets: *長田（長田神社前）*), the kana from the website, the English names and the coordinates from [Wikidata](https://www.wikidata.org) (CC0), matched on the code of the station (S01 to S17, K01 to K10), else on its name. Tanigami has no English name there, and Itayado (S10) has neither an English name nor a place (the only item Wikidata has for it has no name): they are found by their other names, and no walk goes to or from Itayado.
+- **Credit**: the entities carry *Timetables of the Kobe Municipal Subway read from kotsu.city.kobe.lg.jp by this installation, for private use. Scheduled times only; not affiliated with the City of Kobe*.
+
+### Subway open data (Japan)
+
+The cities of Fukuoka and Nagoya publish the timetables of their subways as open files. This provider downloads them in memory, makes a timetable of them (the spreadsheets are read by the integration itself, `.xls` and `.xlsx`, with no dependency), and needs **no key**: choose **Subway open data**, then the city, for the departures at a station or for a journey (changes to the ODPT, GTFS-JP and Seibu networks included).
+
+| City | Lines | Files | Licence and credit |
+|---|---|---|---|
+| Fukuoka (福岡市営地下鉄) | Kuko (空港線), Hakozaki (箱崎線) and Nanakuma (七隈線): 36 stations | Two spreadsheets of the [Transportation Bureau](https://subway.city.fukuoka.lg.jp/subway/about/material.php) (`.xls` and `.xlsx`): a column for each train | CC BY, *福岡市交通局 (CC BY)* |
+| Nagoya (名古屋市営地下鉄) | Higashiyama (東山線), Meijo (名城線), Meiko (名港線), Tsurumai (鶴舞線), Sakura-dori (桜通線) and Kamiiida (上飯田線): 87 stations | The dataset [地下鉄駅別ポケット時刻表](https://data.bodik.jp/dataset/231002_7107070000_subway-timetable) of data.bodik.jp: a ZIP for each line, a spreadsheet for each station, with the departures only | CC BY 4.0, *名古屋市 (CC BY 4.0)* |
+
+- **How old the timetables are**: Nagoya publishes several ZIPs for each line (one for each revision); the newest is used, and its date, written in the name of its file, is shown in the diagnostics. When this was written (2026-12-23) the newest were: Higashiyama 2025-03-29, Meijo and Meiko 2025-09-29, Tsurumai and Kamiiida 2024-03-16, Sakura-dori 2023-09-16. The city may have revised a timetable since without the open data following: check the city's website before relying on it. Fukuoka's files said they were last changed on 2026-04-01 (Kuko and Hakozaki) and 2026-11-24 (Nanakuma); the diagnostics show these dates too.
+- **Downloaded politely**: the files are small (about 0.6 MB for Fukuoka, 3 MB for Nagoya) and asked for with the integration's name, at most once a day, with their ETag and date (nothing is downloaded when the city's catalogue says a file is the same), and once a month in any case, so that the calendar of the timetable (13 months) never runs out. A file that cannot be downloaded or read keeps the timetable made before, with a warning in the log.
+- **Days**: Fukuoka has the weekdays, the Saturdays, and the Sundays and national holidays (its sheets 平日, 土曜 and 休日); Nagoya has the weekdays, and the Saturdays, Sundays and national holidays together (平日 and 土曜・日曜・休日). The holidays are calculated by the integration (2022 to 2099). At the New Year the holiday timetable runs, as the operators announce it for 2026–27: from December 30 to January 3 in Fukuoka, from December 29 to January 3 in Nagoya. What the files do not hold is not known: the special timetable of Nagoya's Higashiyama line from December 31 to January 3 (the holiday one is shown instead, and may differ), the trains of New Year's night, and those of events. Check the operator for those days.
+- **Fukuoka**: the files give trains. A train from Kaizuka to Meinohama is one trip (shown on the Kuko line, where it runs the most). The trains that go on to JR Kyushu (Chikuzen-Maebaru, Karatsu…) end at Meinohama in the data, with their real destination: the file gives their arrival there only, so they cannot be boarded at Meinohama (the ones that come from JR are boarded there). Times past midnight belong to the day before.
+- **Nagoya**: the files give the departures at each station, not the trains. The integration joins them from station to station where it is sure: the departures at two neighbouring stations of a line go in the same order, to the same destination (the marks of the remarks, 犬 for 犬山行…), with a time between them that stays in a narrow range learned from the data; a departure is joined to the next one only when every way to pair the two lists agrees on it. A departure with no sure successor stays alone, and no time is made up. The arrival of a train at its last station, which shows no departure of its own, is **estimated** from the running time of the other direction, plus a minute (as for Seibu), and the stop only lets passengers off. When this was written, 99.4 to 100 % of the departures that go on were joined on every line (Higashiyama 100 %, Meijo 99.4 %, Meiko, Tsurumai, Sakura-dori and Kamiiida 100 %: the diagnostics show the figures); a line below 95 % would be left as departures alone, and the diagnostics would say so. The joins were checked to stay the same whatever the width of the gap allowed, not against the operator's train diagrams.
+- **The Meijo loop**: its trains run clockwise (右回り) and counter-clockwise (左回り); a train that comes back to a station it called at is cut there and goes on as another trip (a journey that crosses that station changes there). Its trains to the Meiko line end at Kanayama (nobody boards them there: the Meiko line has the trip), and the Meiko trains toward the loop end at Kanayama with an estimated arrival: the journey changes there.
+- **Meitetsu and JR**: the trains of the Tsurumai and Kamiiida lines that go on to Meitetsu (Inuyama, Iwakura, Toyotashi, Komaki…) keep that destination, and end at Kami-Otai, Akaike or Kamiiida, where their last departure is boarded.
+- **Scheduled times only**: no real time and no delays, no alerts, no platform.
+- **Names**: Japanese in the files; English names and kana from [Wikidata](https://www.wikidata.org) (CC0), which gives the coordinates of the stations too (needed for the walks of a change). Every station has its coordinates and English name; Wikidata has the kana of 13 of the 123 only, the others are found by their Japanese or English name (`天神`, `Tenjin`).
+- **Credit**: the entities carry *Data: 福岡市交通局 (CC BY)* with the address of the city's page, or *Data: 名古屋市 (CC BY 4.0), processed by this integration* with the dataset's. The data are processed by this integration (read, joined, estimated): do not contact the cities about them.
+
 ### Île-de-France Mobilités, TCL and CTS
 
 | Network | Departures | Stops and lines | Alerts |
@@ -750,7 +993,7 @@ Contributions for additional languages are welcome!
 
 ## Credits
 
-Departures, lines and alerts: [STAR open data](https://data.explore.star.fr) (Rennes Métropole / Keolis Rennes), under the [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/); [Île-de-France Mobilités](https://prim.iledefrance-mobilites.fr) (PRIM and open data); [data.grandlyon.com](https://data.grandlyon.com) (SYTRAL Mobilités / TCL); [CTS](https://www.cts-strasbourg.eu/fr/portail-open-data/); the networks of [transport.data.gouv.fr](https://transport.data.gouv.fr), each under its own licence. Network logos: [Wikimedia Commons](https://commons.wikimedia.org) and [Simple Icons](https://simpleicons.org), trademarks of their owners.
+Departures, lines and alerts: [STAR open data](https://data.explore.star.fr) (Rennes Métropole / Keolis Rennes), under the [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/); [Île-de-France Mobilités](https://prim.iledefrance-mobilites.fr) (PRIM and open data); [data.grandlyon.com](https://data.grandlyon.com) (SYTRAL Mobilités / TCL); [CTS](https://www.cts-strasbourg.eu/fr/portail-open-data/); the [Public Transportation Open Data Center](https://www.odpt.org) (ODPT) and its operators, among them the Bureau of Transportation of the Tokyo Metropolitan Government (Toei, CC BY 4.0); the [GTFS Data Repository](https://gtfs-data.jp) of Japan and the operators of its feeds (Hirosaki City for the Konan Railway, Yamagata Railway, Toyama Chiho Railway, Manyosen, Akechi Railway, Ise Railway, Asa Coast Railway, Tosaden Kotsu, the Kumamoto City Transportation Bureau and Kumamoto Electric Railway), under CC0 1.0, CC BY 4.0 or CC BY 2.1 JP according to the network; the networks of [transport.data.gouv.fr](https://transport.data.gouv.fr), each under its own licence; the timetable pages of [seibu.ekitan.com](https://seibu.ekitan.com) and [timetables.jreast.co.jp](https://timetables.jreast.co.jp) [kensaku.osakametro.co.jp](https://kensaku.osakametro.co.jp/timetable/ja/sp/subway/dia/rail/10) and [kotsu.city.kobe.lg.jp](https://kotsu.city.kobe.lg.jp/subway/timetable/) (the Transportation Bureau of the City of Kobe), read by each installation (not redistributed), and the open timetables of the [Transportation Bureau of the City of Fukuoka](https://subway.city.fukuoka.lg.jp/subway/about/material.php) (福岡市交通局, CC BY) and of the City of Nagoya ([data.bodik.jp](https://data.bodik.jp/dataset/231002_7107070000_subway-timetable), 名古屋市, CC BY 4.0), processed by this installation; and the English names and coordinates of the stations of JR East, the English names, kana and coordinates of the stations of Osaka Metro, the English names and coordinates of the stations of the Kobe subway, the English names, kana and coordinates of the stations of Seibu Railway and of the Fukuoka and Nagoya subways, from [Wikidata](https://www.wikidata.org) (CC0 1.0). Network logos: [Wikimedia Commons](https://commons.wikimedia.org) and [Simple Icons](https://simpleicons.org), trademarks of their owners.
 
 ## License
 

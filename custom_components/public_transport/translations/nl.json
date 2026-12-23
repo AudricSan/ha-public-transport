@@ -3,13 +3,13 @@
     "step": {
       "user": {
         "title": "Kies een netwerk",
-        "description": "Kies het vervoersnet van je halte. STAR werkt zonder sleutel. Île-de-France Mobilités (PRIM-sleutel), TCL (account bij data.grandlyon.com, ingevoerd als login:password) en CTS (open-data-token) hebben een gratis sleutel nodig. GTFS-RT dekt alle andere netten die realtime gegevens publiceren op transport.data.gouv.fr.",
+        "description": "Kies het vervoersnet van je halte. STAR werkt zonder sleutel. Île-de-France Mobilités (PRIM-sleutel), TCL (account bij data.grandlyon.com, ingevoerd als login:password) en CTS (open-data-token) hebben een gratis sleutel nodig. GTFS-RT dekt alle andere netten die realtime gegevens publiceren op transport.data.gouv.fr. ODPT dekt de treinen en metro's van Japan: Toei werkt zonder sleutel, de andere exploitanten hebben een gratis ODPT-sleutel nodig. GTFS-JP dekt kleine treinen en trams in Japan en heeft geen sleutel nodig. Seibu (Japan) heeft geen open data: in plaats daarvan worden de officiële dienstregelingspagina's gelezen, en er is geen sleutel nodig. JR East, Osaka Metro en de metro van Kobe (Japan) werken op dezelfde manier, zonder sleutel. Subway open data dekt de metro's van Fukuoka en Nagoya, op basis van de open dienstregelingen van beide steden, en heeft geen sleutel nodig.",
         "data": {
           "provider": "Netwerk",
           "api_key": "API-sleutel (optioneel)"
         },
         "data_description": {
-          "api_key": "Verplicht voor Île-de-France Mobilités, TCL en CTS; optioneel voor STAR, waar hij alleen het dagquotum verhoogt."
+          "api_key": "Verplicht voor Île-de-France Mobilités, TCL en CTS, en voor de ODPT-exploitanten behalve Toei; optioneel voor STAR, waar hij alleen het dagquotum verhoogt; niet gebruikt door GTFS-JP. Niet gebruikt door Subway open data."
         }
       },
       "kind": {
@@ -32,6 +32,13 @@
         "description": "Netten die overeenkomen met „{query}”. De dienstregeling van het net wordt één keer per dag gedownload en in Home Assistant bewaard.",
         "data": {
           "network": "Net"
+        }
+      },
+      "operator": {
+        "title": "Exploitant kiezen",
+        "description": "De ODPT-exploitanten behalve Toei hebben de gratis ODPT-sleutel nodig die in de eerste stap is ingevoerd; Toei en de GTFS-JP-netwerken werken zonder. De metro's van Fukuoka en Nagoya (Subway open data) werken zonder sleutel: hun dienstregelingen zijn de open data van beide steden (CC BY). De dienstregeling van de exploitant wordt één keer per dag gedownload en in Home Assistant bewaard. Seibu heeft geen open data: je Home Assistant leest de dienstregelingspagina's van de officiële website seibu.ekitan.com, één pagina tegelijk, voor privégebruik van je huishouden. Alleen de geplande tijden worden getoond, zonder vertragingen. Deze integratie is niet verbonden met Seibu. Hetzelfde geldt voor JR East (timetables.jreast.co.jp), Osaka Metro (kensaku.osakametro.co.jp) en de metro van Kobe (kotsu.city.kobe.lg.jp): alleen geplande tijden, pagina voor pagina gelezen; deze integratie is met geen van hen verbonden.",
+        "data": {
+          "network": "Exploitant"
         }
       },
       "search": {
@@ -61,10 +68,54 @@
         "data": {
           "mobility": "Stations"
         }
+      },
+      "scope": {
+        "title": "Wat volgen?",
+        "description": "Volg de vertrektijden op een station, of een reis van het ene station naar het andere met zijn overstappen, ook tussen vervoerders.",
+        "menu_options": {
+          "station": "Vertrektijden op een station",
+          "journey": "Een reis tussen twee stations"
+        }
+      },
+      "journey": {
+        "title": "Vervoerders van de reis",
+        "description": "Kies de vervoerders waarvan de reis de treinen mag nemen, inclusief overstappen daartussen. Hun dienstregelingen worden eenmaal per dag gedownload en bewaard in Home Assistant. De ODPT-exploitanten met (API key) hebben de gratis ODPT-sleutel uit de eerste stap nodig; de GTFS-JP-netwerken hebben er geen nodig. De metro's van Fukuoka en Nagoya (Subway open data) werken zonder sleutel: hun dienstregelingen zijn de open data van beide steden (CC BY). Seibu heeft geen open data: je Home Assistant leest de dienstregelingspagina's van de officiële website seibu.ekitan.com, één pagina tegelijk, voor privégebruik van je huishouden. Alleen de geplande tijden worden getoond, zonder vertragingen. Deze integratie is niet verbonden met Seibu. Hetzelfde geldt voor JR East (timetables.jreast.co.jp), Osaka Metro (kensaku.osakametro.co.jp) en de metro van Kobe (kotsu.city.kobe.lg.jp): alleen geplande tijden, pagina voor pagina gelezen; deze integratie is met geen van hen verbonden.",
+        "data": {
+          "companies": "Vervoerders"
+        }
+      },
+      "origin_search": {
+        "title": "Vanwaar?",
+        "description": "Typ een deel van de naam van het vertrekstation.",
+        "data": {
+          "query": "Naam van het station"
+        }
+      },
+      "origin": {
+        "title": "Kies het vertrekstation",
+        "description": "Haltes met dezelfde naam dicht bij elkaar vormen één station. Elke keuze noemt de vervoerders en lijnen die het bedienen.",
+        "data": {
+          "station": "Station"
+        }
+      },
+      "destination_search": {
+        "title": "Waarheen?",
+        "description": "Typ een deel van de naam van het aankomststation vanaf {origin}.",
+        "data": {
+          "query": "Naam van het station"
+        }
+      },
+      "destination": {
+        "title": "Kies het aankomststation",
+        "description": "Reis vanaf {origin}. Haltes met dezelfde naam dicht bij elkaar vormen één station.",
+        "data": {
+          "station": "Station"
+        }
       }
     },
     "progress": {
-      "download": "Dienstregeling van {network} wordt gedownload en gelezen. Bij een groot net kan dat een minuut duren."
+      "download": "Dienstregeling van {network} wordt gedownload en gelezen. Bij een groot net kan dat een minuut duren.",
+      "pages": "De dienstregelingspagina's van {network} worden van de officiële website gelezen, één pagina tegelijk. Dat kan enkele minuten duren."
     },
     "error": {
       "invalid_auth": "De API-sleutel is geweigerd.",
@@ -73,14 +124,18 @@
       "no_line_selected": "Kies ten minste één lijn.",
       "api_key_required": "Dit net heeft een API-sleutel nodig.",
       "no_network_found": "Geen net met realtime gegevens komt overeen met deze naam.",
-      "no_station_selected": "Kies minstens één station."
+      "no_station_selected": "Kies minstens één station.",
+      "no_company_selected": "Kies minstens één vervoerder.",
+      "same_station": "Het aankomststation moet verschillen van het vertrekstation.",
+      "no_journey": "Er is binnen een dag geen reis gevonden tussen deze stations met deze vervoerders. Kies andere stations of vervoerders."
     },
     "abort": {
       "already_configured": "Deze halte wordt al gevolgd.",
       "no_line": "Het netwerk vermeldt geen lijn voor deze halte.",
       "cannot_connect": "De gegevens van het net zijn niet bereikbaar. Probeer het later opnieuw.",
       "no_station": "Het netwerk publiceert geen fietsstation of P+R-terrein.",
-      "mobility_configured": "De stations van dit netwerk worden al gevolgd: voeg ze toe of verwijder ze in de opties van die invoer."
+      "mobility_configured": "De stations van dit netwerk worden al gevolgd: voeg ze toe of verwijder ze in de opties van die invoer.",
+      "journey_configured": "Deze reis wordt al gevolgd met deze vervoerders. De terugreis is een aparte reis."
     }
   },
   "options": {
@@ -92,13 +147,15 @@
           "scan_interval": "Update-interval",
           "max_departures": "Bewaarde vertrekken",
           "api_key": "API-sleutel (optioneel)",
-          "mobility": "Fietsstations en P+R-terreinen"
+          "mobility": "Fietsstations en P+R-terreinen",
+          "alert_sources": "Bronnen van meldingen"
         },
         "data_description": {
           "scan_interval": "Alle haltes van het netwerk worden in één verzoek bijgewerkt, met het kortste interval van de haltes.",
           "max_departures": "Aantal komende vertrekken in de attributen van de haltesensor, getoond door de kaart.",
           "api_key": "Laat leeg om de open-data-API zonder sleutel te gebruiken (een leeggemaakt veld verwijdert de sleutel).",
-          "mobility": "Gevolgd met de halte: fietsen en vrije plaatsen, vrije parkeerplaatsen. Dichtstbijzijnde eerst; elk krijgt een sensor en staat op de kaart."
+          "mobility": "Gevolgd met de halte: fietsen en vrije plaatsen, vrije parkeerplaatsen. Dichtstbijzijnde eerst; elk krijgt een sensor en staat op de kaart.",
+          "alert_sources": "Waar de meldingen van deze halte vandaan komen. Het net: de meldingen van het net zelf (standaard). Niets kiezen geeft geen meldingen. Elke andere bron vraagt daarna om haar eigen instellingen."
         },
         "sections": {
           "pause": {
@@ -136,12 +193,102 @@
             }
           }
         }
+      },
+      "journey": {
+        "title": "Opties van de reis",
+        "data": {
+          "scan_interval": "Update-interval",
+          "max_departures": "Bewaarde reizen",
+          "api_key": "API-sleutel (optioneel)",
+          "alert_sources": "Bronnen van meldingen"
+        },
+        "data_description": {
+          "scan_interval": "Elke update haalt de realtimegegevens van de netten op en zoekt de reizen opnieuw.",
+          "max_departures": "Aantal komende reizen in de attributen van de sensor.",
+          "api_key": "Laat leeg om de open-data-API zonder sleutel te gebruiken (een leeggemaakt veld verwijdert de sleutel).",
+          "alert_sources": "Waar de meldingen van deze reis vandaan komen. Het net: de meldingen van de netten waarop de reis rijdt (standaard). Niets kiezen geeft geen meldingen. Elke andere bron vraagt daarna om haar eigen instellingen."
+        },
+        "sections": {
+          "pause": {
+            "name": "Updates pauzeren (optioneel)",
+            "data": {
+              "days": "Hele dagen",
+              "start": "Begin dagelijkse pauze",
+              "end": "Einde dagelijkse pauze",
+              "first": "Vanaf (inclusief)",
+              "last": "Tot en met"
+            }
+          }
+        }
+      },
+      "alert_ekispert": {
+        "title": "Ekispert-meldingen",
+        "description": "De verkeersinformatie van Ekispert (駅すぱあと) vraagt om een betaalde sleutel: de meldingsfunctie hoort niet bij de gratis functies, en de gratis voorwaarden beperken het gebruik tot een website of iets dergelijks. Eén verzoek bedient alle items met dezelfde sleutel, en elk telt mee in uw quotum. Met een ingevoerde sleutel worden de lijnen van de dienst opgesomd (één verzoek). Geen melding ontvangen betekent niet dat de treinen op tijd rijden: de informatie wordt uitgezonden vanaf 15 minuten vertraging bij JR rond Tokio, elders vanaf 30 minuten.",
+        "data": {
+          "ekispert_key": "Ekispert-sleutel",
+          "ekispert_lines": "Te volgen lijnen"
+        },
+        "data_description": {
+          "ekispert_key": "Wordt nooit in de logboeken of diagnostiek geschreven.",
+          "ekispert_lines": "Kies uit de lijst of typ lijncodes."
+        }
+      },
+      "alert_navitime": {
+        "title": "NAVITIME-meldingen",
+        "description": "De verkeersinformatie van NAVITIME wordt op offerte verkocht (direct contract, niet via RapidAPI). De handtekening is niet gepubliceerd: alleen toegang beperkt tot een IP-adres, zonder handtekening, is bruikbaar, dus er wordt geen sleutel gevraagd. Geef de host en de klant-ID van uw contract op, en de links van de te volgen lijnen.",
+        "data": {
+          "navitime_host": "Host",
+          "navitime_cid": "Klant-ID",
+          "navitime_links": "Lijnlinks"
+        },
+        "data_description": {
+          "navitime_host": "Alleen een hostnaam, zonder schema en pad."
+        }
+      },
+      "alert_phone": {
+        "title": "Meldingen via telefoonnotificaties",
+        "description": "Leest de sensor “Last notification” van de Android-app van Home Assistant (alleen Android). Alleen de hier gekozen apps worden gelezen: de notificatie van een andere app wordt genegeerd en nooit bewaard of gelogd. Een melding duurt de gekozen tijd, of stopt bij 平常運転, 運転再開 of 平常.",
+        "data": {
+          "phone_entity": "Sensor “Last notification”",
+          "phone_apps": "Apps (pakketnamen)",
+          "phone_words": "Woorden per lijn",
+          "phone_duration": "Duur van de melding (minuten)"
+        },
+        "data_description": {
+          "phone_apps": "Het pakket van elke app, zoals in het attribuut package van de sensor.",
+          "phone_words": "Eén regel per tekstregel: Naam = woord, woord. De melding gaat af wanneer de notificatie van een gekozen app een van de woorden bevat; een naam gelijk aan die van een gevolgde lijn koppelt haar aan die lijn."
+        }
+      },
+      "alert_schedule": {
+        "title": "Wanneer de bronnen worden bevraagd",
+        "description": "Bronnen die een sleutel nodig hebben worden bij elk interval bevraagd (minstens 5 minuten, standaard 30), één keer voor alle items met dezelfde sleutel: elke aanroep telt mee in een quotum of kost geld. Tijdens een pauze wordt niets verzonden. Bij een reis beperkt het toezicht de verzoeken tot gekozen dagen en uren (de uren mogen over middernacht gaan): daarbuiten wordt niets gevraagd, en bij het openen volgt één controle. Telefoonnotificaties komen vanzelf.",
+        "data": {
+          "alert_interval": "Minuten tussen verzoeken"
+        },
+        "sections": {
+          "watch": {
+            "name": "Toezicht op de gebruikelijke reis (optioneel)",
+            "data": {
+              "enabled": "Toezicht",
+              "days": "Dagen",
+              "start": "Begin",
+              "end": "Einde"
+            }
+          }
+        }
       }
     },
     "error": {
       "no_line_selected": "Kies ten minste één lijn.",
       "no_station_selected": "Kies minstens één station.",
-      "invalid_pause": "Controleer het begin en einde van elke periode."
+      "invalid_pause": "Controleer het begin en einde van elke periode.",
+      "ekispert_key_required": "Typ de Ekispert-sleutel.",
+      "ekispert_lines_required": "Kies minstens één lijn.",
+      "ekispert_forbidden": "Ekispert weigerde de sleutel (HTTP 403): de sleutel is onjuist, of de meldingsfunctie hoort niet bij het contract. Een betaalde sleutel is nodig.",
+      "ekispert_unavailable": "Ekispert is nu niet bereikbaar; de lijncodes kunnen nog worden getypt.",
+      "navitime_invalid": "Controleer de host (alleen een naam), de klant-ID en de lijnlinks.",
+      "phone_invalid": "Kies de sensor, minstens één app en minstens één regel.",
+      "invalid_watch": "Controleer beide uiteinden van de toezichturen."
     }
   },
   "device": {
@@ -162,6 +309,12 @@
       },
       "park_ride": {
         "name": "Vrije plaatsen bij {name}"
+      },
+      "next_journey": {
+        "name": "Volgende reis"
+      },
+      "journey_arrival": {
+        "name": "Aankomst"
       }
     },
     "binary_sensor": {
@@ -200,6 +353,14 @@
         "5": "vrijdag",
         "6": "zaterdag",
         "7": "zondag"
+      }
+    },
+    "alert_sources": {
+      "options": {
+        "network": "De meldingen van het net zelf",
+        "ekispert": "Ekispert (betaalde sleutel)",
+        "navitime": "NAVITIME (direct contract)",
+        "phone": "Telefoonnotificaties (Android)"
       }
     }
   }

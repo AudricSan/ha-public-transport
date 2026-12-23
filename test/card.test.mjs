@@ -97,7 +97,7 @@ test('every card language has exactly the English keys, placeholders and no empt
 
 test('Serbian stays in one script', () => {
   for (const [key, value] of flat(TransportI18n.sr)) {
-    assert.doesNotMatch(value.replace(/Public Transport|entities|P\+R|\{\w+\}/g, ''), /[A-Za-z]/, key);
+    assert.doesNotMatch(value.replace(/Public Transport|OpenStreetMap|entities|P\+R|\{\w+\}/g, ''), /[A-Za-z]/, key);
   }
   for (const [key, value] of flat(TransportI18n['sr-Latn'])) assert.doesNotMatch(value, /[Ѐ-ӿ]/, key);
 });
@@ -387,7 +387,9 @@ test('the cards and their editors are registered for the card picker', () => {
   assert.ok(defined['public-transport-card-editor']);
   assert.ok(defined['public-transport-mobility-card']);
   assert.ok(defined['public-transport-mobility-card-editor']);
-  assert.deepEqual(JSON.parse(JSON.stringify(context.window.customCards.map((c) => c.type))), ['public-transport-card', 'public-transport-mini-card', 'public-transport-mobility-card']);
+  assert.ok(defined['public-transport-map-card']);
+  assert.ok(defined['public-transport-map-card-editor']);
+  assert.deepEqual(JSON.parse(JSON.stringify(context.window.customCards.map((c) => c.type))), ['public-transport-card', 'public-transport-mini-card', 'public-transport-mobility-card', 'public-transport-map-card']);
 });
 
 test('the network logo replaces the header icon when every stop shares it', () => {
