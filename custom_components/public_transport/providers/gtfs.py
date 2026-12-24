@@ -9,6 +9,7 @@ GTFS-RT resource: hundreds of networks, big and small (Toulouse, Bordeaux, Montp
 - Departures are the timetable of the followed stops, corrected by the GTFS-RT trip updates (times or delays,
   propagated to the following stops as the specification says; cancelled trips and skipped stops dropped).
 - Alerts come from the GTFS-RT service alerts, when the network publishes them.
+- Bikes come from the bike-share systems (GBFS) that the catalogue lists for the same area.
 """
 
 from __future__ import annotations
@@ -37,6 +38,7 @@ from .base import (
     Alert,
     Departure,
     Line,
+    Mobility,
     Provider,
     ProviderAuthError,
     ProviderError,
@@ -46,11 +48,27 @@ from .base import (
     fold,
     tidy_name,
 )
-from .gtfs_rt import STOP_SKIPPED, TRIP_CANCELED, Correction, DecodeError, Feed, TripUpdate, parse_feed
+from .gbfs import GbfsSystem
+from .gtfs_rt import (
+    STOP_SKIPPED,
+    TRIP_CANCELED,
+    Correction,
+    DecodeError,
+    Feed,
+    TripUpdate,
+    parse_feed,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
 CATALOG_URL = "https://transport.data.gouv.fr/api/datasets"
+BIKE_SLUG = re.compile(r"velo|vls|bike")
+# A feed of a bike-share system rather than its index (gbfs.json).
+GBFS_PART = re.compile(r"/(?:station|system|vehicle|geofencing|free_bike|gbfs_versions)[a-z_]*(?:\.json)?(?:\?|$)")
+# Bike-share systems that the catalogue does not list, by area: Nantes Métropole.
+BIKES_OUTSIDE_CATALOG = {
+    ("epci", "244400404"): "https://api.cyclocity.fr/contracts/nantes/gbfs/v3/gbfs.json",
+}
 TIMEOUT = aiohttp.ClientTimeout(total=30)
 DOWNLOAD_TIMEOUT = aiohttp.ClientTimeout(total=600, sock_read=120)
 STATIC_REFRESH = timedelta(hours=24)
@@ -410,6 +428,8 @@ class GtfsNetwork:
     gtfs_url: str
     realtime_urls: tuple[str, ...]
     alerts_urls: tuple[str, ...] = ()
+    # GBFS feeds of the bike-share systems of the same area; None on an entry added before they were looked up.
+    bikes_urls: tuple[str, ...] | None = None
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -419,6 +439,7 @@ class GtfsNetwork:
             "gtfs_url": self.gtfs_url,
             "realtime_urls": list(self.realtime_urls),
             "alerts_urls": list(self.alerts_urls),
+            **({} if self.bikes_urls is None else {"bikes_urls": list(self.bikes_urls)}),
         }
 
     @classmethod
@@ -430,6 +451,7 @@ class GtfsNetwork:
             gtfs_url=str(data["gtfs_url"]),
             realtime_urls=tuple(data.get("realtime_urls") or ()),
             alerts_urls=tuple(data.get("alerts_urls") or ()),
+            bikes_urls=None if data.get("bikes_urls") is None else tuple(data["bikes_urls"]),
         )
 
     @property
@@ -440,6 +462,8 @@ class GtfsNetwork:
 def catalog_networks(datasets: Iterable[Any]) -> list[GtfsNetwork]:
     """Datasets of the catalogue that have both a GTFS file and a GTFS-RT feed with trip updates."""
     networks: list[GtfsNetwork] = []
+    datasets = list(datasets)
+    bikes = _bike_feeds(datasets)
     for dataset in datasets:
         if not isinstance(dataset, dict) or dataset.get("type") not in (None, "public-transit"):
             continue
@@ -463,9 +487,44 @@ def catalog_networks(datasets: Iterable[Any]) -> list[GtfsNetwork]:
                 gtfs_url=str(gtfs[0]["url"]),
                 realtime_urls=tuple(dict.fromkeys(str(r["url"]) for r in trip_updates)),
                 alerts_urls=tuple(dict.fromkeys(str(r["url"]) for r in alerts)),
+                bikes_urls=tuple(dict.fromkeys(url for area in _areas(dataset) for url in bikes.get(area, ()))),
             )
         )
     return sorted(networks, key=lambda n: fold(n.name))
+
+
+def _areas(dataset: dict[str, Any]) -> list[tuple[str, str]]:
+    """The areas a dataset covers (commune, group of communes, region…), by their official code."""
+    return [
+        (str(a["type"]), str(a["insee"]))
+        for a in dataset.get("covered_area") or []
+        if isinstance(a, dict) and a.get("type") and a.get("insee")
+    ]
+
+
+def _bike_feeds(datasets: Iterable[Any]) -> dict[tuple[str, str], list[str]]:
+    """GBFS feeds of the bike-share systems with stations, by area. Free-floating bikes and scooters have none, and the
+    kind of vehicle is not always filled in: the name of the dataset tells then."""
+    feeds: dict[tuple[str, str], list[str]] = {area: [url] for area, url in BIKES_OUTSIDE_CATALOG.items()}
+    for dataset in datasets:
+        if not isinstance(dataset, dict) or dataset.get("type") != "vehicles-sharing":
+            continue
+        kinds = dataset.get("sub_types") or []
+        if "bicycle" not in kinds if kinds else not BIKE_SLUG.search(str(dataset.get("slug") or "")):
+            continue
+        if "freefloating" in kinds:
+            continue
+        urls = [
+            str(r.get("original_url") or r.get("url") or "")
+            for r in dataset.get("resources") or []
+            if isinstance(r, dict) and str(r.get("format", "")).lower() == "gbfs" and r.get("is_available", True)
+        ]
+        # A dataset may list each feed of the system, or the same system twice: its index alone, once.
+        index = next((u for u in urls if u.startswith("http") and not GBFS_PART.search(u)), None)
+        if index:
+            for area in _areas(dataset):
+                feeds.setdefault(area, []).append(index)
+    return feeds
 
 
 def _has(resource: dict[str, Any], feature: str) -> bool:
@@ -502,6 +561,7 @@ class GtfsProvider(Provider):
     area = "transport.data.gouv.fr"
     url = "https://transport.data.gouv.fr"
     needs_network = True
+    has_mobility = True
     # A key refused (HTTP 401 or 403) is told as such, when one was sent.
     refuses_key: ClassVar[bool] = False
     # Put before the dataset id in the names of the files kept on disk, so that two providers never share one.
@@ -517,6 +577,7 @@ class GtfsProvider(Provider):
         self._followed: frozenset[str] = frozenset()
         # The last trip updates read, and when (monotonic); nothing once every feed failed.
         self._last_updates: tuple[float, dict[str, TripUpdate]] | None = None
+        self._bikes: list[GbfsSystem] | None = None
 
     @property
     def key(self) -> str:
@@ -802,6 +863,27 @@ class GtfsProvider(Provider):
                 # Nothing in the next HORIZON: keep the card alive with the next departures (e.g. tomorrow morning).
                 result[stop.key] = [d for d in scheduled_at(stop, LOOKAHEAD) if d.departure >= now - PAST][:PER_STOP]
         return result
+
+    async def _bike_systems(self) -> list[GbfsSystem]:
+        if self._bikes is None:
+            urls = self.feed.bikes_urls
+            if urls is None:
+                # An entry added before the bikes: the catalogue tells, asked once.
+                catalog = await fetch_catalog(self._session)
+                urls = next((n.bikes_urls for n in catalog if n.id == self.feed.id), None) or ()
+            self._bikes = [
+                GbfsSystem(url, self._get_json, f"{index}-" if index > 1 else "") for index, url in enumerate(urls, 1)
+            ]
+        return self._bikes
+
+    async def mobility(self) -> list[Mobility]:
+        """The bike-share stations of the network's area (no national feed tells the park-and-rides' free spaces)."""
+        return await self._mobility_from(*(system.stations for system in await self._bike_systems()))
+
+    async def stop_location(self, stop: Stop) -> tuple[float, float] | None:
+        static = self._static or await self._load_static()
+        _, lat, lon, _ = static.stops.get(stop.id, ("", None, None, None))
+        return (float(lat), float(lon)) if lat is not None and lon is not None else None
 
     async def alerts(self) -> list[Alert]:
         if not self.feed.alerts_urls:

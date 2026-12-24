@@ -31,6 +31,7 @@ export function transportPlanColors(lines) {
     var color = transportPlanColor(l);
     if (color !== l.color) return true;
     out[l.id] = color;
+    return false;
   });
   var own = Object.values(out);
   var given = [];
@@ -228,7 +229,9 @@ export function transportPlanLayout(lines, places, view) {
   var ends = [];
   for (var { line: l, stops } of runs) {
     var track = stops.map((s, i) => transportPlanJoint(spots[s], i ? side(l, stops[i - 1], s) : null, i < stops.length - 1 ? side(l, s, stops[i + 1]) : null));
-    stops.forEach((s, i) => passed[s].has(l) || passed[s].set(l, track[i]));
+    stops.forEach((s, i) => {
+      if (!passed[s].has(l)) passed[s].set(l, track[i]);
+    });
     tracks.push({ line: l, points: track, d: transportPlanPath(track) });
     for (var [end, next] of [[0, 1], [stops.length - 1, stops.length - 2]]) {
       if (!ends.some((o) => o.line === l && o.stop === stops[end])) ends.push({ line: l, stop: stops[end], from: track[next], to: track[end] });

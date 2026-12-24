@@ -25,6 +25,7 @@ from custom_components.public_transport.providers import (
     create_provider,
 )
 from custom_components.public_transport.providers import gtfs as gtfs_module
+from custom_components.public_transport.providers.japan import JapanProvider
 from custom_components.public_transport.providers.odpt import (
     CREDIT,
     KEY_PARAM,
@@ -111,6 +112,10 @@ async def test_names_in_japanese_for_a_japanese_home_assistant(hass, tmp_path, l
 async def test_home_assistant_language_reaches_the_provider(hass) -> None:
     hass.config.language = "ja"
     assert provider_options(hass, None)["language"] == "ja"
+
+
+def test_no_bikes_from_the_french_catalogue() -> None:
+    assert not [p.id for p in PROVIDERS.values() if issubclass(p, JapanProvider) and p.has_mobility]
 
 
 async def test_stored_network_or_the_one_of_the_list(hass, tmp_path) -> None:

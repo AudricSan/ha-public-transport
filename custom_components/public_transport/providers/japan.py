@@ -20,6 +20,9 @@ USER_AGENT = "ha-public-transport (Home Assistant integration; +https://github.c
 class JapanProvider(GtfsProvider):
     """A GTFS provider with a built-in list of networks and names in Japanese or in English."""
 
+    # The bikes of the GTFS networks come from the French catalogue, which knows none of Japan.
+    has_mobility = False
+
     def __init__(self, session: aiohttp.ClientSession, api_key: str | None = None, **kwargs: Any) -> None:
         # A network of the list is read from the list, so that an address corrected in a later version reaches the
         # entries already made; another one keeps the definition stored with its entry.

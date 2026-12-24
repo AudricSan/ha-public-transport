@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.13.0 - 2026-12-23
+## 1.14.0 - 2026-12-24
 
 ### Features
 - ODPT provider: the trains and subways of Japan, from the Public Transportation Open Data Center. Toei works without a key; Tokyo Metro, Tsukuba Express, Rinkai Line, Tama Monorail and the Yokohama and Kyoto subways need a free ODPT key.
@@ -19,6 +19,16 @@
 - Watch of a usual journey (off by default): days and a time range that may pass midnight, one check when it opens; outside it no source with a key is asked.
 - The texts of the options in every language.
 - **Network map card**: `custom:public-transport-map-card` draws the lines of one or several stops and journeys (or of the whole network, or the lines you choose) like a metro map, with the city beneath and dots that move as the trains do. A tap on a train gives the times of its next stations, a tap on a station its next trains; the map zooms and moves, and the Japanese stations have their name in both scripts. The positions are estimated from the timetable, corrected with the real-time delays where the network gives them. The city comes from Home Assistant's own map tiles (© OpenStreetMap contributors, Home Assistant 2026.12 or later; a plain ground before, or with `background: none`). No request to the transport network: the card shows what the integration already holds (of the companies read page by page, the pages already read only). It stops while off screen, and its dots jump every few seconds with reduced motion. It works with every network that has a local timetable (GTFS, GTFS-JP, ODPT, subway open data, Seibu, JR East, Osaka Metro, Kobe) and says so when a network has none. In the card picker, with its visual editor; labels in the 22 languages.
+
+## 1.13.0 - 2026-12-24
+
+### Features
+- **Bike stations on more networks**: Vélib' (Île-de-France Mobilités), Vélo'v (TCL), Vélhop (CTS), and the bike-share systems of about 40 GTFS-RT networks (Toulouse, Bordeaux, Lille, Marseille, Montpellier, Nantes, Rouen, Nancy, Brest…). As on STAR, they are followed with a stop or on their own, with a sensor each and on both cards. The networks already added get them too, in their options.
+- **Park-and-rides of Lyon and Strasbourg**: the free spaces of the TCL car parks that are counted and of those of the Eurométropole.
+- Bikes of a GTFS-RT network followed on their own: its timetable is not downloaded.
+- Setup and options: a long list of stations is a field to type in instead of hundreds of check boxes.
+
+## 1.12.2 - 2026-12-24
 
 ### Fixes
 - A timetable far larger than a real one is refused instead of filling the disk.

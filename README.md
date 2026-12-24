@@ -71,7 +71,7 @@ Home Assistant integration for the **next departures at your public transport st
 - **Real time or timetable**, for each departure: real-time times come with their delay to the timetable; timetable-only times are marked like the `*` of the stop displays
 - **Hundreds of networks**: a generic GTFS / GTFS-RT provider searches the national catalogue by city or network name, downloads the timetable once a day and corrects it with the real-time feed
 - **Journeys** (ODPT, GTFS-JP, Seibu, JR East, Osaka Metro, the Kobe subway and the Fukuoka and Nagoya subways, Japan): a journey from one station to another with its changes, even between companies, kept up to date with the real time where the company publishes it — see [Journeys](#journeys)
-- **Bike stations and park-and-rides** (STAR): bikes and free docks, free spaces (with the disabled, electric and car-pool ones), a sensor each — followed with a stop (an *Around the stop* strip on the card) or on their own, with no stop
+- **Bike stations and park-and-rides** ([where](#bike-stations-and-park-and-rides)): bikes and free docks, free spaces (with the disabled, electric and car-pool ones), a sensor each — followed with a stop (an *Around the stop* strip on the card) or on their own, with no stop
 - **Network logo** on the card's banner, when the integration ships one
 - **Shared polling per network** — requests are batched where supported. IDFM, TCL and CTS fetch departures per active stop.
 - `public_transport.refresh` action to update now
@@ -101,13 +101,25 @@ Home Assistant integration for the **next departures at your public transport st
 
 Through GTFS-RT: Toulouse (Tisséo), Montpellier (TaM), Bordeaux (TBM), Nantes (Naolib), Lille (Ilévia), Rouen (Astuce), Nice (Lignes d'Azur), Tours (Fil Bleu), Le Havre (LiA), Angers (Irigo), Brest (Bibus), and many smaller networks — any dataset of the catalogue with both a GTFS file and a GTFS-RT feed. More networks can be added as providers: see [Adding a network](#adding-a-network).
 
+### Bike stations and park-and-rides
+
+| Network | Bike stations | Park-and-rides |
+|---|---|---|
+| STAR | LE vélo STAR | Yes, with the disabled, electric and car-pool spaces |
+| Île-de-France Mobilités | Vélib' | No open data in real time |
+| TCL | Vélo'v | Yes, those that are counted |
+| CTS | Vélhop | Yes, those of the Eurométropole |
+| GTFS-RT | The bike-share systems with stations that the catalogue lists for the same area: about 40 networks, such as Toulouse, Bordeaux, Lille, Marseille, Montpellier, Nantes, Rouen, Nancy or Brest | No national open data in real time |
+
+Free-floating bikes and scooters have no station: they are not offered. When only one source of a network fails (the bikes, or the car parks), its stations are unavailable and the others go on.
+
 ### Cities and networks through GTFS-RT
 
 <details>
 <summary>Every network the GTFS-RT provider offers, by area</summary>
 
 <!-- networks:start -->
-220 networks, from the [transport.data.gouv.fr](https://transport.data.gouv.fr) catalogue (refreshed every week; the setup form always reads the current catalogue).
+221 networks, from the [transport.data.gouv.fr](https://transport.data.gouv.fr) catalogue (refreshed every week; the setup form always reads the current catalogue).
 
 | City / area | Network | Alerts |
 |---|---|---|
@@ -219,7 +231,7 @@ Through GTFS-RT: Toulouse (Tisséo), Montpellier (TaM), Bordeaux (TBM), Nantes (
 | La Réunion | [Réseau interurbain Car Jaune](https://transport.data.gouv.fr/datasets/horaires-theoriques-au-format-gtfs-et-horaires-temps-reel-au-format-gtfs-rt-du-reseau-car-jaune-a-la-reunion) | Yes |
 | Lamballe Terre et Mer | [Réseau urbain Distribus](https://transport.data.gouv.fr/datasets/reseau-urbain-distribus) | — |
 | Lannion-Trégor Communauté | [Réseau urbain Tilt](https://transport.data.gouv.fr/datasets/tilt-lannion-tregor-communaute) | — |
-| Lavaur | [Réseau urbain LISATIS](https://transport.data.gouv.fr/datasets/reseau-de-transport-urbain-lisatis) | Yes |
+| Lavaur | [Réseau urbain LISATIS](https://transport.data.gouv.fr/datasets/reseau-de-transport-urbain-lisatis) | — |
 | Le Gesnois Bilurien, Maine Coeur de Sarthe, Orée de Bercé - Belinois, Champagne Conlinoise et du Pays de Sillé (+2) | [Réseau urbain Illygo](https://transport.data.gouv.fr/datasets/reseau-urbain-illygo) | Yes |
 | Le Grand Narbonne | [Réseau urbain Citibus](https://transport.data.gouv.fr/datasets/offre-de-transport-communaute-dagglomeration-le-grand-narbonne) | Yes |
 | Le Havre Seine Métropole | [Réseau urbain LiA](https://transport.data.gouv.fr/datasets/reseau-de-transport-en-commun-lia-gtfs-siri) | Yes |
@@ -309,7 +321,8 @@ Through GTFS-RT: Toulouse (Tisséo), Montpellier (TaM), Bordeaux (TBM), Nantes (
 | Seine Normandie Agglomération | [Réseau urbain SNgo!](https://transport.data.gouv.fr/datasets/sngo-vernon-les-andelys-seine-normandie-agglo) | — |
 | Seine-Eure | [Réseau urbain et scolaire SEMO](https://transport.data.gouv.fr/datasets/semo-val-de-reuil-louviers-seine-eure-agglo) | — |
 | Sélestat | [Réseau urbain ELSA](https://transport.data.gouv.fr/datasets/offre-de-transport-du-reseau-elsa-petr-selestat-alsace-centrale) | — |
-| Sète Agglopôle Méditerranée | [Réseau urbain Sète Agglopole Mobilité](https://transport.data.gouv.fr/datasets/reseau-bus-sete-agglopole-mobilite) | — |
+| Sète Agglopôle Méditerranée | [Réseau urbain Sète Agglopole Mobilité](https://transport.data.gouv.fr/datasets/reseau-bus-sete-agglopole-mobilite) | Yes |
+| Spelunca-Liamone | [Réseau urbain U Vagabondu](https://transport.data.gouv.fr/datasets/u-vagabondu) | Yes |
 | Sud | [Réseau urbain CarSud](https://transport.data.gouv.fr/datasets/referentiel-topologique-reseau-carsud) | — |
 | Sud Corse | [Réseau urbain A Citadina](https://transport.data.gouv.fr/datasets/reseau-a-citadina-porto-vecchio-horaires-theoriques-et-temps-reel) | Yes |
 | Sud Estuaire | [Réseau urbain Brévibus](https://transport.data.gouv.fr/datasets/reseau-urbain-brevibus) | Yes |
@@ -318,7 +331,7 @@ Through GTFS-RT: Toulouse (Tisséo), Montpellier (TaM), Bordeaux (TBM), Nantes (
 | Territoire de Lunéville à Baccarat | [Réseau urbain Lunéo](https://transport.data.gouv.fr/datasets/horaires-theoriques-et-temps-reel-du-reseau-lulu-en-bus-ex-luneo-gtfs-gtfs-rt) | Yes |
 | Territoires Vendômois | [Réseau urbain Move](https://transport.data.gouv.fr/datasets/gtfs-move-vendome) | Yes |
 | Thelloise | [Réseau urbain PassThelle Bus](https://transport.data.gouv.fr/datasets/donnees-theoriques-et-temps-reel-du-reseau-pass-thelle-bus-communaute-de-communes-thelloise) | — |
-| Tignes | [Navettes saisonnières Tignes](https://transport.data.gouv.fr/datasets/navettes-tignes) | — |
+| Tignes | [Navettes saisonnières Tignes](https://transport.data.gouv.fr/datasets/navettes-tignes) | Yes |
 | Tours Métropole Val de Loire | [Réseau urbain et périurbain Fil Bleu](https://transport.data.gouv.fr/datasets/fil-bleu-syndicat-des-mobilites-gtfs-gtfs-rt) | Yes |
 | Troyes Champagne Métropole | [Réseau urbain TCAT](https://transport.data.gouv.fr/datasets/donnees-tcat-troyes-champagne-metropole-1) | — |
 | Val-d'Isère | [Navettes saisonnières Val d'Isère](https://transport.data.gouv.fr/datasets/navettes-val-disere) | Yes |
@@ -390,7 +403,7 @@ Copy `custom_components/public_transport/` to `/config/custom_components/public_
 
 Add the integration again for each stop. Each stop is a device with its own sensors.
 
-**Bike stations and P+R alone** (STAR): after choosing the network, pick **Bike stations and P+R** instead of **Departures at a stop**, then tick the park-and-rides and bike-share stations to follow — no stop needed. One such entry per network, a device *STAR bikes and P+R* with a sensor per station, shown by the [bikes and P+R card](#bikes-and-pr-card). Its options (**Configure**) change the stations, the update interval and the API key.
+**Bike stations and P+R alone** ([networks that publish them](#bike-stations-and-park-and-rides)): after choosing the network, pick **Bike stations and P+R** instead of **Departures at a stop**, then tick the park-and-rides and bike-share stations to follow — no stop needed. One such entry per network, a device *STAR bikes and P+R* with a sensor per station, shown by the [bikes and P+R card](#bikes-and-pr-card). Its options (**Configure**) change the stations, the update interval and the API key.
 
 Options (**Configure** button):
 
@@ -402,7 +415,7 @@ Options (**Configure** button):
 | Alert sources | The network's | Where this entry's alerts come from: the network, Ekispert, NAVITIME, phone notifications; see [Alert sources](#alert-sources) |
 | Departures kept | 6 | Coming departures in the stop sensor's attributes, which the card shows |
 | API key | none | Required by IDFM, TCL and CTS; for STAR, it only raises the daily quota of the open data API (free account on data.explore.star.fr) |
-| Bike stations and park-and-rides | none | STAR: the bike-share stations and park-and-rides to follow with the stop, nearest first (within 3 km of the stop, distance shown); each one gets a sensor and shows on the card. They are only fetched while one is followed, with the departures |
+| Bike stations and park-and-rides | none | On the [networks that publish them](#bike-stations-and-park-and-rides): the bike-share stations and park-and-rides to follow with the stop, nearest first (within 3 km of the stop, distance shown; the TCL car parks, published without their place, are all listed); each one gets a sensor and shows on the card. They are only fetched while one is followed, with the departures |
 
 ### Entities
 
@@ -568,7 +581,7 @@ The mini card takes the same options; `max_departures` applies to its full view,
 
 ### Bikes and P+R card
 
-`custom:public-transport-mobility-card` shows the followed bike-share stations and park-and-rides on their own (STAR), whether they are followed with a stop or alone:
+`custom:public-transport-mobility-card` shows the followed bike-share stations and park-and-rides on their own, whether they are followed with a stop or alone:
 
 - the banner: *Bikes and P+R* (or *Bike stations*, *Park and ride* when it shows one kind), the number of stations and the network's logo; at the right, the bike station and the P+R car park under the skyline, with as many bikes and cars as there are left at the first station of each kind
 - the status pill: *Available* (green), *Running low: n* (amber: under 3 bikes, under 10 % of the spaces), *Empty or full: n* (red: no bike, no space), *Closed*, or *Offline* (red when the last fetch failed and the figures are the previous ones, grey when no sensor reads)
@@ -793,6 +806,7 @@ The catalogue is the [transport.data.gouv.fr API](https://transport.data.gouv.fr
 - The GTFS zip is downloaded into `.storage/public_transport/` and refreshed once a day (conditional request); it is read in the background, keeping the stops, routes, trips, calendars and only the timetable of the followed stops.
 - Departures are the timetable of the next 3 hours, corrected by the GTFS-RT trip updates: times or delays (propagated to the following stops), cancelled trips and skipped stops removed, extra trips added. When the real-time feed fails, the timetable is still shown, marked as such.
 - Alerts come from the service alerts feed, when there is one; an alert on a stop concerns the lines serving it.
+- Bike stations come from the bike-share systems ([GBFS](https://gbfs.org)) that the catalogue lists for the same area; they are only asked for while one is followed.
 - The GTFS-RT protocol buffers are read by a small built-in decoder: no extra dependency.
 
 ### ODPT (Japan)
@@ -919,6 +933,8 @@ The cities of Fukuoka and Nagoya publish the timetables of their subways as open
 | TCL | `tcl_sytral.tclpassagearret` (one request per stop) | `tcl_sytral.tclarret` (lines from `desserte`) | `tcl_sytral.tclalertetrafic_2` |
 | CTS | SIRI `stop-monitoring` (one request per stop) | `stoppoints-discovery`, `lines-discovery` (official colors) | SIRI `general-message` |
 
+Their bike stations come from the GBFS feeds of Vélib', Vélo'v and Vélhop, without a key. The park-and-rides come from `tcl_sytral.tclparcrelaistr` (TCL, same account) and from `occupation-parkings-temps-reel` of [data.strasbourg.eu](https://data.strasbourg.eu) (CTS, without a key).
+
 ### Network logos
 
 The card shows the network's logo on its banner when the integration ships `frontend/logos/<network>.svg` (or `.png`) (`star`, `idfm`, `tcl`, `cts`; a GTFS-RT network as `gtfs-<dataset>.svg`) and every stop of the card belongs to that network; otherwise it keeps its icon. Shipped: STAR, CTS and TCL (Wikimedia Commons), Île-de-France Mobilités ([Simple Icons](https://simpleicons.org), CC0), Tisséo, TaM, Fil Bleu (Wikimedia Commons, PNG), TBM, Naolib, ilévia, Astuce, Lignes d'Azur, LiA, Irigo (Wikimedia Commons). The logos remain the trademarks of their networks.
@@ -956,7 +972,7 @@ Python tests live in `tests/` (pytest, every API answer mocked: no network neede
 
 1. Bump the version in `custom_components/public_transport/manifest.json`, `TRANSPORT_CARD_VERSION` in `src/public-transport-card/card-picker.js` and `package.json`
 2. Add a `## <version>` section at the top of [CHANGELOG.md](https://github.com/juju35/ha-public-transport/blob/main/CHANGELOG.md)
-3. Push to `main`: the **Release** workflow creates the tag and the GitHub release with the changelog section as notes
+3. Merge to `main`, then run the **Release** workflow by hand (`gh workflow run release.yml`): it creates the tag and the GitHub release with the changelog section as notes
 
 ## Translations
 

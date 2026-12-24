@@ -670,8 +670,12 @@ export class TransportMapCard extends HTMLElement {
     this._station = station && station !== this._station ? station : null;
     this._times = null;
     this._timesGen++;
-    this._root.querySelectorAll('.train').forEach((el) => el.classList.toggle('sel', el.getAttribute('data-id') === this._selected));
-    this._root.querySelectorAll('.station').forEach((el) => el.classList.toggle('sel', el.getAttribute('data-station') === this._station));
+    this._root.querySelectorAll('.train').forEach((el) => {
+      el.classList.toggle('sel', el.getAttribute('data-id') === this._selected);
+    });
+    this._root.querySelectorAll('.station').forEach((el) => {
+      el.classList.toggle('sel', el.getAttribute('data-station') === this._station);
+    });
     this._askTimes();
     this._describe();
   }
