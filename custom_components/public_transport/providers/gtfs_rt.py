@@ -2,7 +2,8 @@
 
 GTFS-RT feeds are protocol buffers (https://gtfs.org/realtime/reference/). Decoding the few messages needed here
 takes less code than a generated module and keeps the integration free of a protobuf dependency (whose versions
-Home Assistant pins for its own integrations). Unknown fields are skipped, as protobuf readers do.
+Home Assistant pins for its own integrations). Unknown fields are skipped, as protobuf readers do. A feed sent in
+the JSON form of the same messages (SNCB) is read too.
 
 Field numbers used (gtfs-realtime.proto):
 - FeedMessage: 1 header, 2 entity
@@ -19,10 +20,12 @@ Field numbers used (gtfs-realtime.proto):
 
 from __future__ import annotations
 
+import json
 from bisect import bisect_left
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 # Trip schedule relationships
 TRIP_CANCELED = 3
@@ -231,6 +234,10 @@ class Feed:
 
 def parse_feed(data: bytes, languages: tuple[str, ...] = ("fr", "en")) -> Feed:
     """Trip updates and alerts of a FeedMessage (vehicle positions are skipped)."""
+    # A few feeds (SNCB) send the message in its JSON form: no protobuf message starts with "{" (wire type 3). Only
+    # spaces, tabs and CRs are skipped before it: a line feed (0x0a) is how every protobuf FeedMessage starts.
+    if data.lstrip(b" \t\r")[:1] == b"{":
+        return _parse_json(data, languages)
     feed = Feed()
     for number, value in fields(data):
         if number == 1 and isinstance(value, bytes):
@@ -316,3 +323,153 @@ def _moment(stu: StopTimeUpdate, arrival: bool) -> int | None:
 def _delay(stu: StopTimeUpdate, arrival: bool) -> int | None:
     first, second = (stu.arrival_delay, stu.departure_delay) if arrival else (stu.departure_delay, stu.arrival_delay)
     return first if first is not None else second
+
+
+# ── The JSON form ───────────────────────────────────────────────────────────────────────────────────────────────────
+# The protobuf JSON mapping: camelCase names (snake_case accepted), enums by number or by name, 64-bit numbers as
+# strings, or as {"low", "high"} when the feed is written by protobuf.js.
+TRIP_RELATIONSHIPS = {
+    "SCHEDULED": 0,
+    "ADDED": 1,
+    "UNSCHEDULED": 2,
+    "CANCELED": 3,
+    "REPLACEMENT": 5,
+    "DUPLICATED": 6,
+    "DELETED": 7,
+    "NEW": 8,
+}
+STOP_RELATIONSHIPS = {"SCHEDULED": 0, "SKIPPED": 1, "NO_DATA": 2, "UNSCHEDULED": 3}
+SEVERITIES = {"UNKNOWN_SEVERITY": 1, "INFO": 2, "WARNING": 3, "SEVERE": 4}
+EFFECTS = {
+    "NO_SERVICE": 1,
+    "REDUCED_SERVICE": 2,
+    "SIGNIFICANT_DELAYS": 3,
+    "DETOUR": 4,
+    "ADDITIONAL_SERVICE": 5,
+    "MODIFIED_SERVICE": 6,
+    "OTHER_EFFECT": 7,
+    "UNKNOWN_EFFECT": 8,
+    "STOP_MOVED": 9,
+    "NO_EFFECT": 10,
+    "ACCESSIBILITY_ISSUE": 11,
+}
+
+
+def _get(message: Any, name: str) -> Any:
+    """A field of a JSON message by its camelCase name, or its snake_case one."""
+    if not isinstance(message, dict):
+        return None
+    if name in message:
+        return message[name]
+    return message.get("".join(f"_{c.lower()}" if c.isupper() else c for c in name))
+
+
+def _number(value: Any) -> int | None:
+    if isinstance(value, bool):
+        return int(value)
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        return int(value)
+    if isinstance(value, str):
+        try:
+            return int(value)
+        except ValueError:
+            return None
+    if isinstance(value, dict) and "low" in value:
+        low, high = _number(value.get("low")) or 0, _number(value.get("high")) or 0
+        number = ((high & 0xFFFFFFFF) << 32) | (low & 0xFFFFFFFF)
+        return number if value.get("unsigned") else _signed(number)
+    return None
+
+
+def _items(value: Any) -> list[Any]:
+    """A repeated field: a list, or nothing when the feed wrote something else."""
+    return value if isinstance(value, list) else []
+
+
+def _enum(value: Any, names: dict[str, int]) -> int | None:
+    return names.get(value) if isinstance(value, str) and value in names else _number(value)
+
+
+def _json_text(value: Any) -> str | None:
+    return None if value is None else str(value)
+
+
+def _json_translated(value: Any, languages: tuple[str, ...]) -> str:
+    found = [
+        (str(_get(item, "language") or "").lower(), str(_get(item, "text") or ""))
+        for item in _items(_get(value, "translation"))
+        if isinstance(item, dict)
+    ]
+    for wanted in languages:
+        for lang, text in found:
+            if lang.split("-")[0] == wanted:
+                return text
+    return next((text for lang, text in found if not lang), found[0][1] if found else "")
+
+
+def _json_event(value: Any) -> tuple[int | None, int | None]:
+    return _number(_get(value, "time")), _number(_get(value, "delay"))
+
+
+def _json_trip_update(value: dict[str, Any]) -> TripUpdate:
+    descriptor = _get(value, "trip")
+    trip = TripUpdate(
+        trip_id=_json_text(_get(descriptor, "tripId")),
+        route_id=_json_text(_get(descriptor, "routeId")),
+        direction_id=_number(_get(descriptor, "directionId")),
+        start_date=_json_text(_get(descriptor, "startDate")),
+        relationship=_enum(_get(descriptor, "scheduleRelationship"), TRIP_RELATIONSHIPS) or 0,
+        delay=_number(_get(value, "delay")),
+    )
+    for item in _items(_get(value, "stopTimeUpdate")):
+        if not isinstance(item, dict):
+            continue
+        update = StopTimeUpdate(
+            stop_sequence=_number(_get(item, "stopSequence")),
+            stop_id=_json_text(_get(item, "stopId")),
+            relationship=_enum(_get(item, "scheduleRelationship"), STOP_RELATIONSHIPS) or 0,
+        )
+        update.arrival_time, update.arrival_delay = _json_event(_get(item, "arrival"))
+        update.departure_time, update.departure_delay = _json_event(_get(item, "departure"))
+        trip.stop_time_updates.append(update)
+    return trip
+
+
+def _json_alert(entity_id: str, value: dict[str, Any], languages: tuple[str, ...]) -> RtAlert:
+    alert = RtAlert(id=entity_id)
+    for period in _items(_get(value, "activePeriod")):
+        alert.periods.append((_number(_get(period, "start")), _number(_get(period, "end"))))
+    for entity in _items(_get(value, "informedEntity")):
+        if (route := _get(entity, "routeId")) is not None:
+            alert.route_ids.append(str(route))
+        if (stop := _get(entity, "stopId")) is not None:
+            alert.stop_ids.append(str(stop))
+        if (route := _get(_get(entity, "trip"), "routeId")) is not None:
+            alert.route_ids.append(str(route))
+    alert.url = _json_translated(_get(value, "url"), languages) or None
+    alert.header = _json_translated(_get(value, "headerText"), languages).strip()
+    alert.description = _json_translated(_get(value, "descriptionText"), languages).strip()
+    severity = _enum(_get(value, "severityLevel"), SEVERITIES)
+    effect = _enum(_get(value, "effect"), EFFECTS)
+    alert.level = SEVERITY_LEVELS.get(severity or 0) or GRAVE_EFFECTS.get(effect or 0, 1)
+    return alert
+
+
+def _parse_json(data: bytes, languages: tuple[str, ...]) -> Feed:
+    try:
+        message = json.loads(data)
+    except ValueError as err:
+        raise DecodeError(f"Invalid JSON: {err}") from err
+    if not isinstance(message, dict):
+        raise DecodeError("The JSON feed is not a FeedMessage")
+    feed = Feed(timestamp=_number(_get(_get(message, "header"), "timestamp")))
+    for entity in _items(_get(message, "entity")):
+        if not isinstance(entity, dict) or _get(entity, "isDeleted"):
+            continue
+        if isinstance(trip := _get(entity, "tripUpdate"), dict):
+            feed.trip_updates.append(_json_trip_update(trip))
+        if isinstance(alert := _get(entity, "alert"), dict):
+            feed.alerts.append(_json_alert(str(_get(entity, "id") or ""), alert, languages))
+    return feed

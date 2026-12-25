@@ -23,7 +23,7 @@ import re
 import time
 import zipfile
 from collections.abc import Awaitable, Callable, Iterable, Iterator
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import date, datetime, timedelta, tzinfo
 from pathlib import Path
 from typing import Any, ClassVar
@@ -784,6 +784,8 @@ class GtfsProvider(Provider):
                 if resp.status == 429:
                     raise ProviderRateLimitError(f"{self.network_name} real-time quota reached")
                 self._check_key(resp.status, sent)
+                if resp.status in (401, 403) and not sent and url in self.feed.key_urls:
+                    return self._without_key(url)
                 if resp.status >= 400:
                     raise ProviderError(f"{self.network_name} real time answered HTTP {resp.status}")
                 body = await resp.read()
@@ -796,6 +798,17 @@ class GtfsProvider(Provider):
             return parse_feed(body, self._alert_languages)
         except DecodeError as err:
             raise ProviderError(f"Invalid GTFS-RT feed from {self.network_name}: {err}") from err
+
+    def _without_key(self, url: str) -> Feed:
+        """A feed said to need a key refused to answer without one: left out until the entry is loaded again (the
+        timetable still gives the departures)."""
+        _LOGGER.info("%s real time needs an API key: %s is left out", self.network_name, url)
+        self.feed = replace(
+            self.feed,
+            realtime_urls=tuple(u for u in self.feed.realtime_urls if u != url),
+            alerts_urls=tuple(u for u in self.feed.alerts_urls if u != url),
+        )
+        return Feed()
 
     async def _trip_updates(self) -> dict[str, TripUpdate]:
         updates: dict[str, TripUpdate] = {}

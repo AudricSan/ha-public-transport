@@ -6,7 +6,8 @@ trip updates and service alerts come along when the database lists them, and are
 gives the scheduled departures).
 
 Some real-time feeds ask for a key (a header or a query parameter, e.g. SNCB's `bmc-partner-key`): the one typed at
-setup is sent to those feeds only, never with the timetable download. Without a key they are left out.
+setup is sent to those feeds only, never with the timetable download. Without a key they are tried all the same (SNCB's
+feeds answer without one); one that refuses is left out.
 """
 
 from __future__ import annotations
@@ -14,7 +15,6 @@ from __future__ import annotations
 import csv
 import io
 from collections.abc import Awaitable, Callable
-from dataclasses import replace
 from typing import Any, ClassVar
 
 import aiohttp
@@ -158,17 +158,6 @@ class WorldGtfsProvider(GtfsProvider):
     cache_prefix: ClassVar[str] = "world-"
     # SNCB (about 49 000 trips) is the largest timetable measured to be drawn within about 290 MB at the peak.
     map_trips: ClassVar[int | None] = 50_000
-
-    def __init__(self, session: aiohttp.ClientSession, api_key: str | None = None, **kwargs: Any) -> None:
-        super().__init__(session, api_key, **kwargs)
-        if self.feed.key_urls and not self.api_key:
-            # Not tried: the feeds that need a key answer nothing without it, and the timetable works on its own.
-            keyed = set(self.feed.key_urls)
-            self.feed = replace(
-                self.feed,
-                realtime_urls=tuple(u for u in self.feed.realtime_urls if u not in keyed),
-                alerts_urls=tuple(u for u in self.feed.alerts_urls if u not in keyed),
-            )
 
     @classmethod
     async def catalog(

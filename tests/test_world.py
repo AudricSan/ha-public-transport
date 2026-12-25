@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 
 import aiohttp
 import pytest
@@ -23,6 +24,7 @@ from custom_components.public_transport.providers import (
 )
 from custom_components.public_transport.providers import gtfs as gtfs_module
 from custom_components.public_transport.providers.countries import COUNTRIES, country_keywords, country_name
+from custom_components.public_transport.providers.gtfs_rt import DecodeError, _number, parse_feed
 from custom_components.public_transport.providers.world import (
     CATALOG_URL,
     WorldGtfsProvider,
@@ -325,14 +327,17 @@ async def test_the_key_goes_with_the_real_time_only(hass, tmp_path) -> None:
     assert plain._auth(data.RT_URL, download=False) == ({"Authorization": "Bearer k"}, {})
 
 
-async def test_without_a_key_the_keyed_feeds_are_not_tried(hass, aioclient_mock, tmp_path) -> None:
+async def test_without_a_key_the_keyed_feeds_are_tried(hass, aioclient_mock, tmp_path) -> None:
+    """SNCB's feeds answer without the key the catalogue asks for: they are read, with no key sent."""
     mock_feeds(aioclient_mock)
     provider = world(hass, tmp_path, key=None)
-    assert provider.feed.realtime_urls == () and provider.feed.alerts_urls == (data.ALERTS_URL,)
-    assert provider.recent_trip_updates() is None
-    assert await provider.trip_updates() == {}
-    assert data.RT_URL not in [str(call[1]) for call in aioclient_mock.mock_calls]
-    # With the key they are.
+    assert provider.feed.realtime_urls == (data.RT_URL,)
+    assert await provider.trip_updates()
+    call = next(c for c in aioclient_mock.mock_calls if str(c[1]) == data.RT_URL)
+    assert "bmc-partner-key" not in (call[3] or {})
+    # With the key they carry it.
+    aioclient_mock.clear_requests()
+    mock_feeds(aioclient_mock)
     keyed = world(hass, tmp_path)
     assert keyed.feed.realtime_urls == (data.RT_URL,)
     assert await keyed.trip_updates()
@@ -342,6 +347,28 @@ async def test_without_a_key_the_keyed_feeds_are_not_tried(hass, aioclient_mock,
     await keyed.prepare()
     download = next(c for c in aioclient_mock.mock_calls if str(c[1]) == data.GTFS_URL)
     assert "bmc-partner-key" not in (download[3] or {})
+
+
+@pytest.mark.parametrize("status", [401, 403])
+async def test_a_keyed_feed_refused_without_a_key_is_left_out(hass, aioclient_mock, tmp_path, status) -> None:
+    mock_feeds(aioclient_mock, rt_status=status)
+    provider = world(hass, tmp_path, key=None)
+    # No error: the departures stay those of the timetable, and the feed is not asked again.
+    assert await provider.trip_updates() == {}
+    assert provider.feed.realtime_urls == ()
+    assert provider.feed.alerts_urls == (data.ALERTS_URL,)
+    calls = len(aioclient_mock.mock_calls)
+    assert await provider.trip_updates() == {}
+    assert len(aioclient_mock.mock_calls) == calls
+
+
+async def test_a_feed_with_no_key_needed_still_fails_loudly(hass, aioclient_mock, tmp_path) -> None:
+    # A 403 from a feed the catalogue did not mark as keyed is an error, as before.
+    aioclient_mock.get(data.ALERTS_URL, status=403)
+    provider = world(hass, tmp_path, key=None)
+    with pytest.raises(ProviderError):
+        await provider._feed(data.ALERTS_URL)
+    assert provider.feed.alerts_urls == (data.ALERTS_URL,)
 
 
 async def test_the_key_in_the_query(hass, aioclient_mock, tmp_path) -> None:
@@ -448,3 +475,129 @@ async def test_flow_french_catalogue_keeps_its_step(hass, aioclient_mock) -> Non
     assert result["step_id"] == "network_search"
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"query": "testville"})
     assert [o["value"] for o in result["data_schema"].schema["network"].config["options"]] == ["reseau-test"]
+
+
+# ── Real time in JSON (SNCB) ──────────────────────────────────────────────────────────────────────────────────────
+def json_feed(*entities: dict, timestamp: object = 1798182995) -> bytes:
+    return json.dumps(
+        {"header": {"gtfsRealtimeVersion": "1.0", "timestamp": timestamp}, "entity": list(entities)}
+    ).encode()
+
+
+def test_a_json_feed_reads_as_its_protobuf_twin() -> None:
+    proto = data.feed(
+        data.trip_update(
+            "e1",
+            "t1",
+            data.stop_time(1, "G1", delay=120),
+            data.stop_time(2, "G2", relationship=1),
+            route_id="R1",
+            start_date="20261225",
+        ),
+        data.trip_update("e2", "t2", route_id="R1", relationship=3),
+        data.trip_update("e3", "extra", data.stop_time(None, "G1", time=1798183000), route_id="R2", relationship=1),
+        data.trip_update("e4", "t5", route_id="R1", delay=-60),
+        timestamp=1798182995,
+    )
+    as_json = json_feed(
+        {
+            "id": "e1",
+            "tripUpdate": {
+                "trip": {"tripId": "t1", "scheduleRelationship": 0, "routeId": "R1", "startDate": "20261225"},
+                "stopTimeUpdate": [
+                    {"stopSequence": 1, "departure": {"delay": 120}, "stopId": "G1"},
+                    {"stopSequence": 2, "stopId": "G2", "scheduleRelationship": "SKIPPED"},
+                ],
+            },
+        },
+        {"id": "e2", "tripUpdate": {"trip": {"tripId": "t2", "routeId": "R1", "scheduleRelationship": "CANCELED"}}},
+        # snake_case and 64-bit numbers as strings are the other spellings of the mapping.
+        {
+            "id": "e3",
+            "trip_update": {
+                "trip": {"trip_id": "extra", "route_id": "R2", "schedule_relationship": 1},
+                "stop_time_update": [{"departure": {"time": "1798183000"}, "stop_id": "G1"}],
+            },
+        },
+        {"id": "e4", "tripUpdate": {"trip": {"tripId": "t5", "routeId": "R1"}, "delay": -60}},
+        {"id": "gone", "isDeleted": True, "tripUpdate": {"trip": {"tripId": "t9"}}},
+    )
+    assert parse_feed(as_json) == parse_feed(proto)
+
+
+def test_json_alerts_and_long_numbers() -> None:
+    proto = data.feed(
+        data.alert("a1", "Travaux", route_id="R2", severity=4, texts={"nl": "Werken", "fr": "Travaux"}),
+        timestamp=1798182995,
+    )
+    expected = parse_feed(proto, ("fr", "en"))
+    [period] = expected.alerts[0].periods
+    as_json = json_feed(
+        {
+            "id": "a1",
+            "alert": {
+                "activePeriod": [{"start": period[0], "end": str(period[1])}],
+                "informedEntity": [{"routeId": "R2"}],
+                "headerText": {
+                    "translation": [{"language": "nl", "text": "Werken"}, {"language": "fr", "text": "Travaux"}]
+                },
+                "descriptionText": {"translation": [{"language": "fr", "text": "Travaux (détails)"}]},
+                "severityLevel": "SEVERE",
+            },
+        },
+        # protobuf.js writes a 64-bit number as its two halves.
+        timestamp={"low": 1798182995, "high": 0, "unsigned": True},
+    )
+    assert parse_feed(as_json, ("fr", "en")) == expected
+    # SNCB: no severity, the effect tells the level; the alert is about the whole network.
+    sncb = json_feed({"id": "rs:1", "alert": {"informedEntity": [{"agencyId": "nmbssncb"}], "effect": 1}})
+    [alert] = parse_feed(sncb).alerts
+    assert (alert.level, alert.route_ids, alert.stop_ids, alert.periods) == (3, [], [], [])
+
+
+def test_a_protobuf_feed_whose_header_length_reads_as_a_brace() -> None:
+    """0x0a then a header of 123 bytes (0x7b, "{"): still protobuf."""
+    header = data.message(1, data.text(1, "2." + "0" * 113), data.varint(3, 1798182995))
+    assert header[:2] == b"\x0a\x7b"
+    proto = header + data.trip_update("e1", "t1", route_id="R1", relationship=3)
+    feed = parse_feed(proto)
+    assert feed.timestamp == 1798182995 and [t.trip_id for t in feed.trip_updates] == ["t1"]
+
+
+def test_long_numbers() -> None:
+    assert _number({"low": 5, "high": 0, "unsigned": False}) == 5
+    assert _number({"low": -60, "high": -1, "unsigned": False}) == -60
+    assert _number({"low": 0, "high": 1, "unsigned": True}) == 1 << 32
+    assert _number("12") == 12 and _number("x") is None and _number(None) is None and _number(1.0) == 1
+
+
+@pytest.mark.parametrize("body", [b"{not json", b'  {"entity": [1, 2'])
+def test_a_broken_json_feed_is_a_decode_error(body: bytes) -> None:
+    with pytest.raises(DecodeError):
+        parse_feed(body)
+
+
+def test_a_json_feed_of_the_wrong_shape_reads_as_empty() -> None:
+    odd = b'{"entity": 3, "header": [], "x": {"tripUpdate": 1}}'
+    assert parse_feed(odd) == parse_feed(b"")
+    entity = {"tripUpdate": {"trip": 5, "stopTimeUpdate": {"a": 1}}, "alert": {"activePeriod": 7, "headerText": 2}}
+    feed = parse_feed(json_feed(entity, {"alert": {"informedEntity": [3, {"trip": "x"}]}}))
+    assert len(feed.trip_updates) == 1 and feed.trip_updates[0].stop_time_updates == []
+    assert [a.periods for a in feed.alerts] == [[], []]
+
+
+async def test_departures_with_a_json_feed(hass, aioclient_mock, tmp_path) -> None:
+    """The world provider reads the JSON feed as it reads a protobuf one."""
+    late = json_feed(
+        {
+            "id": "e1",
+            "tripUpdate": {
+                "trip": {"tripId": "t1", "routeId": "R1", "startDate": data.service_date()},
+                "stopTimeUpdate": [{"stopSequence": 1, "stopId": "G1", "departure": {"delay": 120}}],
+            },
+        }
+    )
+    mock_feeds(aioclient_mock, rt=late)
+    provider = world(hass, tmp_path, key=None)
+    updates = await provider.trip_updates()
+    assert updates["t1"].stop_time_updates[0].departure_delay == 120
