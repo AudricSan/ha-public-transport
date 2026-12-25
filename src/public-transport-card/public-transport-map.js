@@ -25,9 +25,21 @@ var TRANSPORT_MAP_EVERY = 60000;
 var TRANSPORT_MAP_RETRY = 30000;
 // The dots glide frame by frame, or with prefers-reduced-motion jump every few seconds; the texts follow every second.
 var TRANSPORT_MAP_JUMP = 5000;
-// Size (pixels) of a train's dot, and of a station's name in the language shown and in the other.
-var TRANSPORT_MAP_DOT = 4;
+// Size (pixels) of a station's name in the language shown and in the other.
 var TRANSPORT_MAP_FONT = [11, 8.5];
+// A train is drawn as a train car heading east (then turned): half its length and half its width, a rounded nose ahead,
+// and its glass: the windscreen at the nose and three windows.
+var TRANSPORT_MAP_CAR = [9, 3.6];
+var TRANSPORT_MAP_CAR_PATH = (() => {
+  var [l, w] = TRANSPORT_MAP_CAR;
+  var r = 1.2;
+  return `M${-l + r} ${-w}H${l - 5}C${l - 1.5} ${-w} ${l} -1.6 ${l} 0C${l} 1.6 ${l - 1.5} ${w} ${l - 5} ${w}H${-l + r}Q${-l} ${w} ${-l} ${w - r}V${-w + r}Q${-l} ${-w} ${-l + r} ${-w}Z`;
+})();
+var TRANSPORT_MAP_CAR_GLASS = (() => {
+  var [l, w] = TRANSPORT_MAP_CAR;
+  var screen = `M${l - 4.6} ${-w + 1.1}C${l - 2} ${-w + 1.1} ${l - 1.1} -1.2 ${l - 1.1} 0C${l - 1.1} 1.2 ${l - 2} ${w - 1.1} ${l - 4.6} ${w - 1.1}Z`;
+  return screen + [-6.6, -3.4, -0.2].map((x) => `M${x} -1.3h2.4v2.6h-2.4Z`).join('');
+})();
 // Over this many trains, the rings of the ones at a platform are left out. A sign holds a name up to this wide (pixels),
 // less where there is no room; how much a button zooms, how far a finger moves before the map follows it.
 var TRANSPORT_MAP_MANY = 40;
@@ -45,11 +57,18 @@ function transportMapBy(list, key, value) {
 // Where a train is at a time (seconds since the epoch), from its calls [station, arrival, departure] and the places of
 // the stations: at a station while it stops there, between two while it runs. A station with no place is passed over.
 // Null when the train is not on the map: more than `lead` seconds before it leaves, or `tail` after it arrives.
-// `next` is the first station it has not reached yet (the next one while it stands in one).
+// `next` is the first station it has not reached yet (the next one while it stands in one). `angle` (degrees, clockwise
+// from the east) is the way it heads: to the next station, or from the one before at its last.
 export function transportMapPosition(calls, pos, t, lead, tail) {
   var list = (calls || []).filter((c) => pos[c[0]]);
   if (!list.length || t < list[0][2] - lead || t > list[list.length - 1][1] + tail) return null;
-  var at = (i, dwell, next) => ({ x: pos[list[i][0]][0], y: pos[list[i][0]][1], dwell: dwell, station: list[i][0], next: list[next][0] });
+  var heading = (i, j) => {
+    var a = pos[list[i][0]];
+    var b = pos[list[j][0]];
+    return a[0] === b[0] && a[1] === b[1] ? 0 : Math.round((Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI);
+  };
+  var way = (i) => (i < list.length - 1 ? heading(i, i + 1) : i > 0 ? heading(i - 1, i) : 0);
+  var at = (i, dwell, next) => ({ x: pos[list[i][0]][0], y: pos[list[i][0]][1], dwell: dwell, station: list[i][0], next: list[next][0], angle: way(i) });
   for (var i = 0; i < list.length; i++) {
     var last = i === list.length - 1;
     if (t <= list[i][2] && (i === 0 || t >= list[i][1])) return at(i, true, last ? i : i + 1);
@@ -57,10 +76,15 @@ export function transportMapPosition(calls, pos, t, lead, tail) {
       var a = pos[list[i][0]];
       var b = pos[list[i + 1][0]];
       var f = (t - list[i][2]) / (list[i + 1][1] - list[i][2]);
-      return { x: a[0] + (b[0] - a[0]) * f, y: a[1] + (b[1] - a[1]) * f, dwell: false, station: null, next: list[i + 1][0] };
+      return { x: a[0] + (b[0] - a[0]) * f, y: a[1] + (b[1] - a[1]) * f, dwell: false, station: null, next: list[i + 1][0], angle: way(i) };
     }
   }
   return at(list.length - 1, true, list.length - 1);
+}
+
+// Where a train is drawn: its place, turned the way it heads.
+function transportMapAt(p) {
+  return `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})${p.angle ? ` rotate(${p.angle})` : ''}`;
 }
 
 // When to ask again: about every minute, sooner when the window the answer covers is shorter.
@@ -130,11 +154,12 @@ var TRANSPORT_MAP_STYLES = `
   .net .lab { font: 700 ${TRANSPORT_MAP_FONT[0]}px Roboto, "Noto Sans JP", sans-serif; fill: var(--primary-text-color); paint-order: stroke; stroke: var(--tp-ground); stroke-width: 3px; stroke-linejoin: round; }
   .net .lab.other { font-weight: 400; font-size: ${TRANSPORT_MAP_FONT[1]}px; fill: var(--secondary-text-color); }
   .net .train { cursor: pointer; outline: none; }
-  .net .train .dot { fill: var(--c); stroke: var(--tp-paper); stroke-width: 1.8; }
-  .net .train .edge { fill: var(--tp-ink); }
+  .net .train .dot { fill: var(--c); stroke: var(--tp-paper); stroke-width: 1.2; stroke-linejoin: round; }
+  .net .train .edge { fill: var(--tp-ink); stroke: var(--tp-ink); stroke-width: 3.2; stroke-linejoin: round; }
+  .net .train .glass { fill: var(--tp-paper); fill-opacity: .85; }
   .net .train .ring { fill: none; stroke: var(--c); stroke-width: 1.4; stroke-opacity: .55; display: none; }
   .net:not(.many) .train.dwell .ring { display: inline; }
-  .net .train.sel .edge, .net .train:focus-visible .edge { fill: var(--tp-accent); }
+  .net .train.sel .edge, .net .train:focus-visible .edge { fill: var(--tp-accent); stroke: var(--tp-accent); }
   .net .train.sel .dot { stroke-width: 1; }
   .net .train:focus-visible .ring { display: inline; stroke: var(--tp-accent); stroke-opacity: 1; }
   .zoom { position: absolute; top: 8px; right: 8px; display: grid; border: 1px solid var(--divider-color, rgba(127,127,127,.4)); border-radius: 8px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
@@ -569,13 +594,15 @@ export class TransportMapCard extends HTMLElement {
     if (same(this._city?.view) && !this._pointers.size) this._render();
   }
 
-  // A train: its dot at its place now (hidden when it is not on the map), as a button to select it.
+  // A train: a train car at its place now, heading the way it runs (hidden when it is not on the map), as a button to
+  // select it.
   _train(tr, now, t) {
     var c = this._colors[this._rows[tr.line]] || 'var(--tp-accent)';
     var p = this._place(tr, now);
-    var at = p ? `transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})"` : 'visibility="hidden"';
+    var at = p ? `transform="${transportMapAt(p)}"` : 'visibility="hidden"';
     return `<g class="train${p?.dwell ? ' dwell' : ''}${this._selected === tr.id ? ' sel' : ''}" style="--c:${c}" ${at} role="button" tabindex="0" data-id="${transportEsc(tr.id)}" aria-label="${transportEsc(this._label(tr, p, t))}">` +
-      `<circle class="ring" r="${TRANSPORT_MAP_DOT + 4}"/><circle class="edge" r="${TRANSPORT_MAP_DOT + 1.8}"/><circle class="dot" r="${TRANSPORT_MAP_DOT}"/></g>`;
+      `<circle class="ring" r="${TRANSPORT_MAP_CAR[0] + 3}"/><path class="edge" d="${TRANSPORT_MAP_CAR_PATH}"/><path class="dot" d="${TRANSPORT_MAP_CAR_PATH}"/>` +
+      `<path class="glass" d="${TRANSPORT_MAP_CAR_GLASS}"/></g>`;
   }
 
   // What a train is, in words: its line and destination, where it is or its next station, its delay.
@@ -641,7 +668,7 @@ export class TransportMapCard extends HTMLElement {
       if (!p) return el.setAttribute('visibility', 'hidden');
       el.removeAttribute('visibility');
       // Written when it changed only: most dots stand still from one frame to the next.
-      var at = `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`;
+      var at = transportMapAt(p);
       if (el.getAttribute('transform') !== at) el.setAttribute('transform', at);
       el.classList.toggle('dwell', p.dwell);
     });

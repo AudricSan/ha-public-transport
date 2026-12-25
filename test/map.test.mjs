@@ -389,24 +389,29 @@ test('a train is at its first station before it leaves, on its way between two, 
   };
   // Before: not drawn until a minute before its departure.
   assert.equal(at(900), null);
-  assert.deepEqual(at(950), { x: 0, y: 0, dwell: true, station: 'A', next: 'B' });
+  assert.deepEqual(at(950), { x: 0, y: 0, dwell: true, station: 'A', next: 'B', angle: 0 });
   // During: half way between A and B (a hundred seconds of ride, from 1000 to 1100).
-  assert.deepEqual(at(1050), { x: 50, y: 0, dwell: false, station: null, next: 'B' });
+  assert.deepEqual(at(1050), { x: 50, y: 0, dwell: false, station: null, next: 'B', angle: 0 });
   // At the platform of B from its arrival to its departure.
-  assert.deepEqual(at(1100), { x: 100, y: 0, dwell: true, station: 'B', next: 'C' });
-  assert.deepEqual(at(1130), { x: 100, y: 0, dwell: true, station: 'B', next: 'C' });
-  assert.deepEqual(at(1160), { x: 100, y: 0, dwell: true, station: 'B', next: 'C' });
-  assert.deepEqual(at(1210), { x: 100, y: 50, dwell: false, station: null, next: 'C' });
+  // It heads to the next station: south (down the map) from B to C.
+  assert.deepEqual(at(1100), { x: 100, y: 0, dwell: true, station: 'B', next: 'C', angle: 90 });
+  assert.deepEqual(at(1130), { x: 100, y: 0, dwell: true, station: 'B', next: 'C', angle: 90 });
+  assert.deepEqual(at(1160), { x: 100, y: 0, dwell: true, station: 'B', next: 'C', angle: 90 });
+  assert.deepEqual(at(1210), { x: 100, y: 50, dwell: false, station: null, next: 'C', angle: 90 });
   // After: at its last station for half a minute, then gone.
-  assert.deepEqual(at(1280), { x: 100, y: 100, dwell: true, station: 'C', next: 'C' });
+  // At its last station it keeps the way it came.
+  assert.deepEqual(at(1280), { x: 100, y: 100, dwell: true, station: 'C', next: 'C', angle: 90 });
   assert.equal(at(1291), null);
 });
 
 test('a station with no place is passed over, the ride going on in a straight line from one placed station to the next', () => {
   const { tp } = page();
   const p = tp.transportMapPosition([['A', 0, 0], ['X', 50, 50], ['B', 100, 100]], { A: [0, 0], B: [100, 0] }, 50, 60, 30);
-  assert.deepEqual(JSON.parse(JSON.stringify(p)), { x: 50, y: 0, dwell: false, station: null, next: 'B' });
+  assert.deepEqual(JSON.parse(JSON.stringify(p)), { x: 50, y: 0, dwell: false, station: null, next: 'B', angle: 0 });
   assert.equal(tp.transportMapPosition([['X', 0, 0]], POS, 0, 60, 30), null);
+  // Westward, and a train with one placed station only, which heads nowhere.
+  assert.equal(tp.transportMapPosition([['B', 0, 0], ['A', 100, 100]], POS, 50, 60, 30).angle, 180);
+  assert.equal(tp.transportMapPosition([['A', 0, 10]], POS, 5, 60, 30).angle, 0);
 });
 
 test('the answer is renewed about every minute, sooner when its window is short', () => {
@@ -427,6 +432,9 @@ test('the card draws the lines, the stations, the trains, the permanent mention 
   assert.match(html, /<path class="track" style="--c:#e2001a"/);
   assert.match(html, />Alpha</);
   assert.match(html, /class="train dwell" style="--c:#e2001a" transform="translate\(/);
+  // A train car, not a dot: its body, its outline and its windscreen.
+  assert.match(html, /<g class="train[^>]*><circle class="ring" r="12"\/><path class="edge" d="M/);
+  assert.match(html, /<path class="dot" d="M[^"]+"\/><path class="glass" d="M[^"]+"\/><\/g>/);
   assert.match(html, /aria-label="L1 to Charlie · At Alpha · Timetable"/);
   assert.match(html, /<p class="note">Position estimated from the timetable<\/p>/);
   assert.match(html, /class="pill idle"[^>]*><span class="dot"><\/span>Timetable</);
@@ -638,7 +646,8 @@ test('with prefers-reduced-motion the dots jump every few seconds and there is n
   c.el._root.trains.push(mark);
   c.el._clock = () => NOW + 100;
   c.env.log.intervals[0].fn();
-  assert.match(mark.attrs.transform, /^translate\(-?\d+\.\d -?\d+\.\d\)$/);
+  // Its place, turned the way it heads (no turn eastward).
+  assert.match(mark.attrs.transform, /^translate\(-?\d+\.\d -?\d+\.\d\)( rotate\(-?\d+\))?$/);
   assert.match(mark.attrs['aria-label'], /Next station: Bravo/);
   // A change of the setting while the card is shown restarts it the other way.
   const change = c.env.log.media.find(([type]) => type === 'change')[1];
