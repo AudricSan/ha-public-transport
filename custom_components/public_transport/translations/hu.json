@@ -3,13 +3,13 @@
     "step": {
       "user": {
         "title": "Válasszon hálózatot",
-        "description": "Válassza ki a megállója közlekedési hálózatát. A STAR kulcs nélkül működik. Az Île-de-France Mobilités (PRIM-kulcs), a TCL (data.grandlyon.com-fiók, login:password formában megadva) és a CTS (open data token) ingyenes kulcsot igényel. A GTFS-RT minden más hálózatot lefed, amely valós idejű adatokat tesz közzé a transport.data.gouv.fr oldalon. Az ODPT Japán vonatait és metróit fedi le: a Toei kulcs nélkül működik, a többi üzemeltető ingyenes ODPT-kulcsot igényel. A GTFS-JP japán kisvasutakat és villamosokat fed le, és nem kér kulcsot. A Seibu (Japán) nem tesz közzé nyílt adatokat: helyette a hivatalos menetrendi oldalait olvassa a rendszer, és nincs szükség kulcsra. A JR East, az Osaka Metro és a kóbei metró (Japán) ugyanígy működik, kulcs nélkül. A Subway open data Fukuoka és Nagoya metróját fedi le a két város nyílt menetrendjei alapján, és nem kér kulcsot.",
+        "description": "Válassza ki a megállója közlekedési hálózatát. A STAR kulcs nélkül működik. Az Île-de-France Mobilités (PRIM-kulcs), a TCL (data.grandlyon.com-fiók, login:password formában megadva) és a CTS (open data token) ingyenes kulcsot igényel. A GTFS-RT minden más hálózatot lefed, amely valós idejű adatokat tesz közzé a transport.data.gouv.fr oldalon. Az ODPT Japán vonatait és metróit fedi le: a Toei kulcs nélkül működik, a többi üzemeltető ingyenes ODPT-kulcsot igényel. A GTFS-JP japán kisvasutakat és villamosokat fed le, és nem kér kulcsot. A Seibu (Japán) nem tesz közzé nyílt adatokat: helyette a hivatalos menetrendi oldalait olvassa a rendszer, és nincs szükség kulcsra. A JR East, az Osaka Metro és a kóbei metró (Japán) ugyanígy működik, kulcs nélkül. A Subway open data Fukuoka és Nagoya metróját fedi le a két város nyílt menetrendjei alapján, és nem kér kulcsot. A GTFS (world) a Mobility Database (mobilitydatabase.org) által felsorolt, világ minden tájáról származó menetrendeket fedi le, például a belgiumi SNCB-t; a valós idejű adatok akkor kerülnek hozzá, ha az adatbázis felsorol egy csatornát, és ezek egy része kulcsot igényel.",
         "data": {
           "provider": "Hálózat",
           "api_key": "API-kulcs (nem kötelező)"
         },
         "data_description": {
-          "api_key": "Kötelező az Île-de-France Mobilités, a TCL és a CTS esetén, valamint a Toei kivételével az ODPT üzemeltetőinél; a STAR-nál nem kötelező, ott csak a napi kvótát emeli; a GTFS-JP nem használja. A Subway open data nem használja."
+          "api_key": "Kötelező az Île-de-France Mobilités, a TCL és a CTS esetén, valamint a Toei kivételével az ODPT üzemeltetőinél; a STAR-nál nem kötelező, ott csak a napi kvótát emeli; a GTFS-JP nem használja. A Subway open data nem használja. Nem kötelező a GTFS (world) esetén: csak azoknak a valós idejű csatornáknak küldjük el, amelyek kérik, a menetrend letöltésekor soha."
         }
       },
       "kind": {
@@ -24,6 +24,13 @@
       "network_search": {
         "title": "Hálózat keresése",
         "description": "Írjon be egy várost vagy hálózatnevet. Csak a transport.data.gouv.fr valós idejű adatokat (GTFS-RT) közzétevő hálózatai jelennek meg.",
+        "data": {
+          "query": "Város vagy hálózat"
+        }
+      },
+      "world_search": {
+        "title": "Hálózat keresése",
+        "description": "Írjon be egy várost, országkódot vagy hálózatnevet. A Mobility Database (mobilitydatabase.org) azon hálózatai jelennek meg, amelyek menetrendje kulcs nélkül letölthető; a valós idejű adatok is szerepelnek, ha az adatbázis felsorolja őket.",
         "data": {
           "query": "Város vagy hálózat"
         }

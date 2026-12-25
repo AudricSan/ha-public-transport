@@ -3,13 +3,13 @@
     "step": {
       "user": {
         "title": "Choose a network",
-        "description": "Pick the transit network of your stop. STAR works without a key. Île-de-France Mobilités (PRIM key), TCL (data.grandlyon.com account, typed as login:password) and CTS (open data token) need a free key. GTFS-RT covers every other network publishing real-time data on transport.data.gouv.fr. ODPT covers trains and subways in Japan: Toei works without a key, the other operators need a free ODPT key. GTFS-JP covers small trains and trams in Japan and needs no key. Seibu (Japan) has no open data: its official timetable pages are read instead, and no key is needed. JR East, Osaka Metro and the Kobe subway (Japan) work the same way, with no key. Subway open data covers the subways of Fukuoka and Nagoya from the open timetables of the two cities, and needs no key.",
+        "description": "Pick the transit network of your stop. STAR works without a key. Île-de-France Mobilités (PRIM key), TCL (data.grandlyon.com account, typed as login:password) and CTS (open data token) need a free key. GTFS-RT covers every other network publishing real-time data on transport.data.gouv.fr. ODPT covers trains and subways in Japan: Toei works without a key, the other operators need a free ODPT key. GTFS-JP covers small trains and trams in Japan and needs no key. Seibu (Japan) has no open data: its official timetable pages are read instead, and no key is needed. JR East, Osaka Metro and the Kobe subway (Japan) work the same way, with no key. Subway open data covers the subways of Fukuoka and Nagoya from the open timetables of the two cities, and needs no key. GTFS (world) covers timetables from all over the world listed in the Mobility Database (mobilitydatabase.org), such as SNCB in Belgium; real time is added when the database lists a feed, and some of those feeds need a key.",
         "data": {
           "provider": "Network",
           "api_key": "API key (optional)"
         },
         "data_description": {
-          "api_key": "Needed by Île-de-France Mobilités, TCL and CTS, and by the ODPT operators other than Toei; optional for STAR, where it only raises the daily quota; not used by GTFS-JP. Not used by Subway open data."
+          "api_key": "Needed by Île-de-France Mobilités, TCL and CTS, and by the ODPT operators other than Toei; optional for STAR, where it only raises the daily quota; not used by GTFS-JP. Not used by Subway open data. Optional for GTFS (world): sent only to the real-time feeds that ask for one, never with the timetable."
         }
       },
       "kind": {
@@ -24,6 +24,13 @@
       "network_search": {
         "title": "Find your network",
         "description": "Type a city or a network name. Only the networks of transport.data.gouv.fr that publish real-time data (GTFS-RT) are listed.",
+        "data": {
+          "query": "City or network"
+        }
+      },
+      "world_search": {
+        "title": "Find your network",
+        "description": "Type a city, a country code or a network name. The networks of the Mobility Database (mobilitydatabase.org) whose timetable downloads with no key are listed; their real time is included when the database lists it.",
         "data": {
           "query": "City or network"
         }

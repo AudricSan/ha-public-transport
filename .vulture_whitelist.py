@@ -40,3 +40,5 @@ _.async_step_alert_ekispert  # unused method (custom_components/public_transport
 _.async_step_alert_navitime  # unused method (custom_components/public_transport/alert_flow.py)
 _.async_step_alert_phone  # unused method (custom_components/public_transport/alert_flow.py)
 _.async_step_alert_schedule  # unused method (custom_components/public_transport/alert_flow.py)
+_.async_step_network_search  # unused method (custom_components/public_transport/config_flow.py:274)
+_.async_step_world_search  # unused method (custom_components/public_transport/config_flow.py:278)

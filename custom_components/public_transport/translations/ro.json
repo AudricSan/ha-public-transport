@@ -3,13 +3,13 @@
     "step": {
       "user": {
         "title": "Alegeți o rețea",
-        "description": "Alegeți rețeaua de transport a stației dvs. STAR funcționează fără cheie. Île-de-France Mobilités (cheie PRIM), TCL (cont data.grandlyon.com, introdus ca login:password) și CTS (token open data) necesită o cheie gratuită. GTFS-RT acoperă toate celelalte rețele care publică date în timp real pe transport.data.gouv.fr. ODPT acoperă trenurile și metrourile din Japonia: Toei funcționează fără cheie, ceilalți operatori necesită o cheie ODPT gratuită. GTFS-JP acoperă trenurile și tramvaiele mici din Japonia și nu cere cheie. Seibu (Japonia) nu are date deschise: în schimb sunt citite paginile sale oficiale cu orare și nu este nevoie de cheie. JR East, Osaka Metro și metroul din Kobe (Japonia) funcționează la fel, fără cheie. Subway open data acoperă metrourile din Fukuoka și Nagoya pe baza orarelor deschise ale celor două orașe și nu cere cheie.",
+        "description": "Alegeți rețeaua de transport a stației dvs. STAR funcționează fără cheie. Île-de-France Mobilités (cheie PRIM), TCL (cont data.grandlyon.com, introdus ca login:password) și CTS (token open data) necesită o cheie gratuită. GTFS-RT acoperă toate celelalte rețele care publică date în timp real pe transport.data.gouv.fr. ODPT acoperă trenurile și metrourile din Japonia: Toei funcționează fără cheie, ceilalți operatori necesită o cheie ODPT gratuită. GTFS-JP acoperă trenurile și tramvaiele mici din Japonia și nu cere cheie. Seibu (Japonia) nu are date deschise: în schimb sunt citite paginile sale oficiale cu orare și nu este nevoie de cheie. JR East, Osaka Metro și metroul din Kobe (Japonia) funcționează la fel, fără cheie. Subway open data acoperă metrourile din Fukuoka și Nagoya pe baza orarelor deschise ale celor două orașe și nu cere cheie. GTFS (world) acoperă orare din toată lumea listate în Mobility Database (mobilitydatabase.org), precum SNCB în Belgia; timpul real este adăugat când baza listează un flux, iar unele dintre aceste fluxuri necesită o cheie.",
         "data": {
           "provider": "Rețea",
           "api_key": "Cheie API (opțională)"
         },
         "data_description": {
-          "api_key": "Obligatorie pentru Île-de-France Mobilités, TCL și CTS, precum și pentru operatorii ODPT în afară de Toei; opțională pentru STAR, unde doar mărește cota zilnică; neutilizată de GTFS-JP. Neutilizată de Subway open data."
+          "api_key": "Obligatorie pentru Île-de-France Mobilités, TCL și CTS, precum și pentru operatorii ODPT în afară de Toei; opțională pentru STAR, unde doar mărește cota zilnică; neutilizată de GTFS-JP. Neutilizată de Subway open data. Opțională pentru GTFS (world): trimisă doar fluxurilor în timp real care o cer, niciodată la descărcarea orarului."
         }
       },
       "kind": {
@@ -24,6 +24,13 @@
       "network_search": {
         "title": "Găsiți rețeaua",
         "description": "Tastați un oraș sau numele unei rețele. Sunt listate doar rețelele de pe transport.data.gouv.fr care publică date în timp real (GTFS-RT).",
+        "data": {
+          "query": "Oraș sau rețea"
+        }
+      },
+      "world_search": {
+        "title": "Găsiți rețeaua",
+        "description": "Introduceți un oraș, un cod de țară sau numele unei rețele. Sunt afișate rețelele din Mobility Database (mobilitydatabase.org) ale căror orare se descarcă fără cheie; timpul real este inclus când baza de date îl listează.",
         "data": {
           "query": "Oraș sau rețea"
         }

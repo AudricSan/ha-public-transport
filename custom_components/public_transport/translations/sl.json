@@ -3,13 +3,13 @@
     "step": {
       "user": {
         "title": "Izberite omrežje",
-        "description": "Izberite prometno omrežje svojega postajališča. STAR deluje brez ključa. Île-de-France Mobilités (ključ PRIM), TCL (račun data.grandlyon.com, vpisan kot login:password) in CTS (žeton odprtih podatkov) zahtevajo brezplačen ključ. GTFS-RT pokriva vsa druga omrežja, ki objavljajo podatke v realnem času na transport.data.gouv.fr. ODPT pokriva vlake in podzemne železnice na Japonskem: Toei deluje brez ključa, drugi prevozniki zahtevajo brezplačen ključ ODPT. GTFS-JP zajema majhne železnice in tramvaje na Japonskem in ne zahteva ključa. Seibu (Japonska) nima odprtih podatkov: namesto njih se berejo njene uradne strani z vozni redi, ključ pa ni potreben. JR East, Osaka Metro in podzemna železnica v Kobeju (Japonska) delujejo enako, brez ključa. Subway open data pokriva podzemni železnici v Fukuoki in Nagoji na podlagi odprtih voznih redov obeh mest in ne zahteva ključa.",
+        "description": "Izberite prometno omrežje svojega postajališča. STAR deluje brez ključa. Île-de-France Mobilités (ključ PRIM), TCL (račun data.grandlyon.com, vpisan kot login:password) in CTS (žeton odprtih podatkov) zahtevajo brezplačen ključ. GTFS-RT pokriva vsa druga omrežja, ki objavljajo podatke v realnem času na transport.data.gouv.fr. ODPT pokriva vlake in podzemne železnice na Japonskem: Toei deluje brez ključa, drugi prevozniki zahtevajo brezplačen ključ ODPT. GTFS-JP zajema majhne železnice in tramvaje na Japonskem in ne zahteva ključa. Seibu (Japonska) nima odprtih podatkov: namesto njih se berejo njene uradne strani z vozni redi, ključ pa ni potreben. JR East, Osaka Metro in podzemna železnica v Kobeju (Japonska) delujejo enako, brez ključa. Subway open data pokriva podzemni železnici v Fukuoki in Nagoji na podlagi odprtih voznih redov obeh mest in ne zahteva ključa. GTFS (world) pokriva vozne rede z vsega sveta, navedene v Mobility Database (mobilitydatabase.org), na primer SNCB v Belgiji; podatki v realnem času se dodajo, ko zbirka navaja vir, nekateri od teh virov pa zahtevajo ključ.",
         "data": {
           "provider": "Omrežje",
           "api_key": "API ključ (neobvezno)"
         },
         "data_description": {
-          "api_key": "Obvezen za Île-de-France Mobilités, TCL in CTS ter za prevoznike ODPT razen Toei; neobvezen za STAR, kjer le poveča dnevno kvoto; GTFS-JP ga ne uporablja. Subway open data ga ne uporablja."
+          "api_key": "Obvezen za Île-de-France Mobilités, TCL in CTS ter za prevoznike ODPT razen Toei; neobvezen za STAR, kjer le poveča dnevno kvoto; GTFS-JP ga ne uporablja. Subway open data ga ne uporablja. Neobvezen za GTFS (world): pošlje se samo virom v realnem času, ki ga zahtevajo, nikoli ob prenosu voznega reda."
         }
       },
       "kind": {
@@ -24,6 +24,13 @@
       "network_search": {
         "title": "Poiščite svoje omrežje",
         "description": "Vpišite mesto ali ime omrežja. Prikazana so le omrežja s transport.data.gouv.fr, ki objavljajo podatke v realnem času (GTFS-RT).",
+        "data": {
+          "query": "Mesto ali omrežje"
+        }
+      },
+      "world_search": {
+        "title": "Poiščite svoje omrežje",
+        "description": "Vnesite mesto, kodo države ali ime omrežja. Prikazana so omrežja iz Mobility Database (mobilitydatabase.org), katerih vozni red se prenese brez ključa; podatki v realnem času so vključeni, če jih zbirka navaja.",
         "data": {
           "query": "Mesto ali omrežje"
         }

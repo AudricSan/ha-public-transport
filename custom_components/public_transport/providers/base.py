@@ -160,6 +160,8 @@ class Provider(ABC):
     api_key_mode: ClassVar[str] = "optional"
     # Generic providers serve many networks: the config flow asks which one (stored in the entry as `network`).
     needs_network: ClassVar[bool] = False
+    # The config flow step that searches the networks of a generic provider.
+    search_step: ClassVar[str] = "network_search"
     # The network also publishes bike-share stations and park-and-rides (`mobility`): the options offer them.
     has_mobility: ClassVar[bool] = False
     # The networks of the provider can be combined into a journey from one station to another, changes included. Only

@@ -3,13 +3,13 @@
     "step": {
       "user": {
         "title": "Vyberte sieť",
-        "description": "Vyberte dopravnú sieť svojej zastávky. STAR funguje bez kľúča. Île-de-France Mobilités (kľúč PRIM), TCL (účet data.grandlyon.com, zadaný ako login:password) a CTS (token open data) vyžadujú bezplatný kľúč. GTFS-RT pokrýva všetky ostatné siete, ktoré zverejňujú údaje v reálnom čase na transport.data.gouv.fr. ODPT pokrýva vlaky a metrá v Japonsku: Toei funguje bez kľúča, ostatní dopravcovia vyžadujú bezplatný kľúč ODPT. GTFS-JP pokrýva malé železnice a električky v Japonsku a nevyžaduje kľúč. Seibu (Japonsko) nemá otvorené údaje: namiesto nich sa čítajú jej oficiálne stránky s cestovnými poriadkami a kľúč nie je potrebný. JR East, Osaka Metro a metro v Kóbe (Japonsko) fungujú rovnako, bez kľúča. Subway open data pokrýva metrá vo Fukuoke a Nagoji na základe otvorených cestovných poriadkov oboch miest a nevyžaduje kľúč.",
+        "description": "Vyberte dopravnú sieť svojej zastávky. STAR funguje bez kľúča. Île-de-France Mobilités (kľúč PRIM), TCL (účet data.grandlyon.com, zadaný ako login:password) a CTS (token open data) vyžadujú bezplatný kľúč. GTFS-RT pokrýva všetky ostatné siete, ktoré zverejňujú údaje v reálnom čase na transport.data.gouv.fr. ODPT pokrýva vlaky a metrá v Japonsku: Toei funguje bez kľúča, ostatní dopravcovia vyžadujú bezplatný kľúč ODPT. GTFS-JP pokrýva malé železnice a električky v Japonsku a nevyžaduje kľúč. Seibu (Japonsko) nemá otvorené údaje: namiesto nich sa čítajú jej oficiálne stránky s cestovnými poriadkami a kľúč nie je potrebný. JR East, Osaka Metro a metro v Kóbe (Japonsko) fungujú rovnako, bez kľúča. Subway open data pokrýva metrá vo Fukuoke a Nagoji na základe otvorených cestovných poriadkov oboch miest a nevyžaduje kľúč. GTFS (world) pokrýva cestovné poriadky z celého sveta uvedené v Mobility Database (mobilitydatabase.org), napríklad SNCB v Belgicku; údaje v reálnom čase sa pridajú, keď databáza uvádza kanál, a niektoré z týchto kanálov vyžadujú kľúč.",
         "data": {
           "provider": "Sieť",
           "api_key": "API kľúč (voliteľný)"
         },
         "data_description": {
-          "api_key": "Povinný pre Île-de-France Mobilités, TCL a CTS, ako aj pre prevádzkovateľov ODPT okrem Toei; voliteľný pre STAR, kde len zvyšuje dennú kvótu; GTFS-JP ho nepoužíva. Subway open data ho nepoužíva."
+          "api_key": "Povinný pre Île-de-France Mobilités, TCL a CTS, ako aj pre prevádzkovateľov ODPT okrem Toei; voliteľný pre STAR, kde len zvyšuje dennú kvótu; GTFS-JP ho nepoužíva. Subway open data ho nepoužíva. Voliteľný pre GTFS (world): odosiela sa len kanálom v reálnom čase, ktoré ho vyžadujú, nikdy pri sťahovaní cestovného poriadku."
         }
       },
       "kind": {
@@ -24,6 +24,13 @@
       "network_search": {
         "title": "Nájdite svoju sieť",
         "description": "Napíšte mesto alebo názov siete. Zobrazujú sa len siete z transport.data.gouv.fr s údajmi v reálnom čase (GTFS-RT).",
+        "data": {
+          "query": "Mesto alebo sieť"
+        }
+      },
+      "world_search": {
+        "title": "Nájdite svoju sieť",
+        "description": "Zadajte mesto, kód krajiny alebo názov siete. Zobrazujú sa siete z Mobility Database (mobilitydatabase.org), ktorých cestovný poriadok sa sťahuje bez kľúča; údaje v reálnom čase sú zahrnuté, ak ich databáza uvádza.",
         "data": {
           "query": "Mesto alebo sieť"
         }

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Features
+- GTFS (world) provider: any GTFS timetable of the [Mobility Database](https://mobilitydatabase.org) (about 2,800 networks in the world, starting with SNCB in Belgium), found by city, country code or network name from its public catalogue, with no account. The timetable must download with no key; the trip updates and service alerts the database lists for it are used when there are any (a timetable alone still gives the scheduled departures). Some of those feeds need a key (SNCB: `bmc-partner-key`): the key typed at setup is sent to them only, never with the timetable; without a key they are left out. A key the server refuses is reported. The network map accepts timetables of up to 50,000 trips for this provider (SNCB has about 49,000; the map of other providers stays at 20,000).
+- The search step of the French catalogue and the one of the Mobility Database each have their own text, in every language; the first step and the API key field tell what GTFS (world) is and when it needs a key.
+
 ## 1.14.0 - 2026-12-24
 
 ### Features

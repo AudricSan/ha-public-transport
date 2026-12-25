@@ -13,9 +13,7 @@ provider of its own, built on the timetable pages of its official website (`seib
 from __future__ import annotations
 
 from typing import ClassVar
-from urllib.parse import quote, quote_plus, urlsplit
-
-from yarl import URL
+from urllib.parse import urlsplit
 
 from .gtfs import GtfsNetwork
 from .japan import JapanProvider
@@ -129,15 +127,7 @@ class OdptProvider(JapanProvider):
         return {}, {}
 
     def _redact(self, text: str) -> str:
-        """The key, as typed and as the URL writes it, hidden: an error of the client may quote the URL."""
-        if not self.api_key:
-            return text
-        sent = URL.build(query={"k": self.api_key}).raw_query_string.partition("=")[2]
-        forms = {self.api_key, quote(self.api_key), quote(self.api_key, safe=""), quote_plus(self.api_key), sent}
-        # The longest first, so that a form holding another one is hidden whole.
-        for form in sorted(forms, key=len, reverse=True):
-            text = text.replace(form, "***")
-        return text
+        return self._hide_key(text)
 
     def _cause(self, err: Exception) -> None:
         # The client's error holds the URL, hence the key: it is not kept as the cause of ours.

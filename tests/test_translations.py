@@ -13,7 +13,7 @@ LATIN = re.compile(r"[A-Za-z]")
 # Proper names, brands, codes and units that stay in Latin letters in the Cyrillic text.
 LATIN_IN_CYRILLIC = re.compile(
     r"Home Assistant|Public Transport|API key|API|STAR|P\+R|TCL|CTS|ODPT|Toei|Seibu|seibu\.ekitan\.com"
-    r"|GTFS-RT|GTFS-JP|PRIM|Subway open data|CC BY"
+    r"|GTFS \(world\)|Mobility Database|mobilitydatabase\.org|SNCB|GTFS-RT|GTFS-JP|PRIM|Subway open data|CC BY"
     r"|JR East|Osaka Metro|timetables\.jreast\.co\.jp|kensaku\.osakametro\.co\.jp|kotsu\.city\.kobe\.lg\.jp"
     r"|Île-de-France Mobilités|login:password"
     r"|Ekispert|NAVITIME|Android|HTTP|RapidAPI|Last notification|package|JR|IP|ID"

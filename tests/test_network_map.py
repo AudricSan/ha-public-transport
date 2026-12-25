@@ -24,6 +24,7 @@ from custom_components.public_transport.providers import ProviderError, Stop, cr
 from custom_components.public_transport.providers import gtfs as gtfs_module
 from custom_components.public_transport.providers.gtfs_rt import TRIP_CANCELED
 from custom_components.public_transport.providers.station_pages import Page, StationPagesProvider
+from custom_components.public_transport.providers.world import WorldGtfsProvider
 
 from . import gtfs_data as data
 from .seibu_pages import Site, mock_site, trains
@@ -348,13 +349,13 @@ def test_the_departures_of_a_station_are_bounded(tmp_path) -> None:
 
 
 # ── The command ───────────────────────────────────────────────────────────────────────────────────────────────────
-def gtfs_entry() -> MockConfigEntry:
+def gtfs_entry(provider: str = "gtfs") -> MockConfigEntry:
     return MockConfigEntry(
         domain=DOMAIN,
         title="Réseau Test Gare",
-        unique_id="gtfs:reseau-test_tram:G1",
+        unique_id=f"{provider}:reseau-test_tram:G1",
         data={
-            "provider": "gtfs",
+            "provider": provider,
             "stop_id": "G1",
             "stop_name": "Gare",
             "mode": "tram",
@@ -699,3 +700,18 @@ async def test_the_map_of_a_journey_uses_the_network_the_journey_built(hass, has
     client = await hass_ws_client(hass)
     assert (await ask(client, entry_id=entry.entry_id))["result"]["available"]
     assert not network_map._NETWORKS and held == journeys._NETWORKS
+
+
+async def test_a_provider_can_raise_the_map_limit(hass, hass_ws_client, aioclient_mock, monkeypatch) -> None:
+    """The world provider reads a bigger timetable than the map's own limit, up to its own (50 000 trips)."""
+    mock_gtfs(aioclient_mock)
+    entry = gtfs_entry("world_gtfs")
+    await start(hass, entry)
+    client = await hass_ws_client(hass)
+    monkeypatch.setattr(WorldGtfsProvider, "map_trips", 2)
+    assert (await ask(client, entry_id=entry.entry_id))["result"] == {"available": False, "reason": "too_large"}
+    # Its own limit is the one that counts, not the map's.
+    hass.data.pop(network_map.DATA_CACHE)
+    monkeypatch.setattr(WorldGtfsProvider, "map_trips", 50_000)
+    monkeypatch.setattr(network_map, "MAX_TRIPS", 2)
+    assert (await ask(client, entry_id=entry.entry_id))["result"]["available"]

@@ -22,11 +22,12 @@ import logging
 import re
 import time
 import zipfile
-from collections.abc import Iterable, Iterator
+from collections.abc import Awaitable, Callable, Iterable, Iterator
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta, tzinfo
 from pathlib import Path
 from typing import Any, ClassVar
+from urllib.parse import quote, quote_plus
 
 import aiohttp
 from homeassistant.helpers.json import json_bytes
@@ -430,6 +431,11 @@ class GtfsNetwork:
     alerts_urls: tuple[str, ...] = ()
     # GBFS feeds of the bike-share systems of the same area; None on an entry added before they were looked up.
     bikes_urls: tuple[str, ...] | None = None
+    # A key some real-time feeds ask for: the header or query parameter it travels in ("header" or "query") and the
+    # feeds (among realtime_urls and alerts_urls) that need it; none of the three on a network that needs no key.
+    key_name: str = ""
+    key_in: str = ""
+    key_urls: tuple[str, ...] = ()
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -440,6 +446,11 @@ class GtfsNetwork:
             "realtime_urls": list(self.realtime_urls),
             "alerts_urls": list(self.alerts_urls),
             **({} if self.bikes_urls is None else {"bikes_urls": list(self.bikes_urls)}),
+            **(
+                {"key_name": self.key_name, "key_in": self.key_in, "key_urls": list(self.key_urls)}
+                if self.key_name and self.key_urls
+                else {}
+            ),
         }
 
     @classmethod
@@ -452,6 +463,9 @@ class GtfsNetwork:
             realtime_urls=tuple(data.get("realtime_urls") or ()),
             alerts_urls=tuple(data.get("alerts_urls") or ()),
             bikes_urls=None if data.get("bikes_urls") is None else tuple(data["bikes_urls"]),
+            key_name=str(data.get("key_name") or ""),
+            key_in=str(data.get("key_in") or ""),
+            key_urls=tuple(data.get("key_urls") or ()),
         )
 
     @property
@@ -566,6 +580,8 @@ class GtfsProvider(Provider):
     refuses_key: ClassVar[bool] = False
     # Put before the dataset id in the names of the files kept on disk, so that two providers never share one.
     cache_prefix: ClassVar[str] = ""
+    # The most trips of a timetable the network map reads (None: the map's own limit, `network_map.MAX_TRIPS`).
+    map_trips: ClassVar[int | None] = None
 
     def __init__(self, session: aiohttp.ClientSession, api_key: str | None = None, **kwargs: Any) -> None:
         super().__init__(session, api_key, **kwargs)
@@ -582,6 +598,13 @@ class GtfsProvider(Provider):
     @property
     def key(self) -> str:
         return f"{self.id}:{self.feed.id}"
+
+    @classmethod
+    async def catalog(
+        cls, session: aiohttp.ClientSession, executor: Callable[..., Awaitable[Any]] | None = None
+    ) -> list[GtfsNetwork]:
+        """The networks the config flow offers (`executor`: runs blocking work off the event loop)."""
+        return await fetch_catalog(session)
 
     # ── Static timetable ────────────────────────────────────────────────────────────────────────────────────────
     def _paths(self) -> tuple[Path, Path]:
@@ -614,6 +637,18 @@ class GtfsProvider(Provider):
 
     def _redact(self, text: str) -> str:
         """A message without what must not be shown (the key, when it travels in the URL)."""
+        return text
+
+    def _hide_key(self, text: str) -> str:
+        """The key, as typed and as the URL writes it, hidden: an error of the client may quote the URL (for the
+        providers whose key travels in it)."""
+        if not self.api_key:
+            return text
+        sent = URL.build(query={"k": self.api_key}).raw_query_string.partition("=")[2]
+        forms = {self.api_key, quote(self.api_key), quote(self.api_key, safe=""), quote_plus(self.api_key), sent}
+        # The longest first, so that a form holding another one is hidden whole.
+        for form in sorted(forms, key=len, reverse=True):
+            text = text.replace(form, "***")
         return text
 
     def redact(self, text: str) -> str:

@@ -597,7 +597,7 @@ def _followed(entries: list[PublicTransportConfigEntry]) -> tuple[list[_Followed
                 reasons.append("no_timetable")
             elif static is None:
                 reasons.append("not_ready")
-            elif not provider.journeys and len(static.trips) > MAX_TRIPS:
+            elif not provider.journeys and len(static.trips) > (provider.map_trips or MAX_TRIPS):
                 reasons.append("too_large")
             else:
                 network = networks.setdefault(provider.key, _Followed(provider, static, set(), None))

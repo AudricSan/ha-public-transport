@@ -79,7 +79,6 @@ from .providers import (
     ProviderError,
     Stop,
     create_provider,
-    fetch_catalog,
     journey_networks,
     search_networks,
 )
@@ -91,6 +90,8 @@ CONF_STATION = "station"
 # Stations listed after a search, at most; and the lines named in the label of one, enough to tell stations apart.
 MAX_STATIONS = 60
 MAX_STATION_LINES = 6
+# Networks listed after a search, at most (the French catalogue has fewer; the world one has thousands).
+MAX_NETWORKS_LISTED = 300
 PASSWORD = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 # The update interval of an entry (a stop, or stations alone).
 _INTERVAL = NumberSelector(
@@ -155,7 +156,8 @@ class PublicTransportConfigFlow(ConfigFlow, domain=DOMAIN):
         self._hints: dict[str, tuple[list[str], list[str]]] = {}
         self._stop: Stop | None = None
         self._lines: list[Line] = []
-        self._catalog: list[GtfsNetwork] | None = None
+        # The networks each generic provider offers, asked once per flow.
+        self._catalogs: dict[str, list[GtfsNetwork]] = {}
         self._networks: dict[str, GtfsNetwork] = {}
         self._network: GtfsNetwork | None = None
         self._network_query = ""
@@ -206,7 +208,7 @@ class PublicTransportConfigFlow(ConfigFlow, domain=DOMAIN):
         if cls.networks:
             return await self.async_step_operator()
         if cls.needs_network:
-            return await self.async_step_network_search()
+            return await getattr(self, f"async_step_{cls.search_step}")()
         if cls.has_mobility:
             return await self.async_step_kind()
         return await self.async_step_search()
@@ -271,23 +273,35 @@ class PublicTransportConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_network_search(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """A generic provider: find the network in the national catalogue."""
+        return await self._network_search("network_search", user_input)
+
+    async def async_step_world_search(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """The world GTFS provider: find the network in the Mobility Database."""
+        return await self._network_search("world_search", user_input)
+
+    async def _network_search(self, step_id: str, user_input: dict[str, Any] | None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
             self._network_query = user_input[CONF_QUERY].strip()
+            cls = PROVIDERS[self._provider_id]
+            assert issubclass(cls, GtfsProvider)
             try:
-                if self._catalog is None:
-                    self._catalog = await fetch_catalog(async_get_clientsession(self.hass))
+                if self._provider_id not in self._catalogs:
+                    self._catalogs[self._provider_id] = await cls.catalog(
+                        async_get_clientsession(self.hass), self.hass.async_add_executor_job
+                    )
             except ProviderError:
                 errors["base"] = "cannot_connect"
             else:
-                found = search_networks(self._catalog, self._network_query)
+                found = search_networks(self._catalogs[self._provider_id], self._network_query)
                 if not found:
                     errors[CONF_QUERY] = "no_network_found"
                 else:
-                    self._networks = {n.id: n for n in found}
+                    # A long list is no use in a drop-down: the first ones, the query to narrow down for the others.
+                    self._networks = {n.id: n for n in found[:MAX_NETWORKS_LISTED]}
                     return await self.async_step_network()
         schema = vol.Schema({vol.Required(CONF_QUERY, default=self._network_query): TextSelector()})
-        return self.async_show_form(step_id="network_search", data_schema=schema, errors=errors)
+        return self.async_show_form(step_id=step_id, data_schema=schema, errors=errors)
 
     async def async_step_operator(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """A provider with its own list of networks: pick one, with no search and no request."""

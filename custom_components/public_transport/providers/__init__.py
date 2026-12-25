@@ -29,6 +29,7 @@ from .osaka_metro import OsakaMetroProvider
 from .seibu import SeibuProvider
 from .star import StarProvider
 from .tcl import TclProvider
+from .world import WorldGtfsProvider
 
 PROVIDERS: dict[str, type[Provider]] = {
     cls.id: cls
@@ -38,6 +39,7 @@ PROVIDERS: dict[str, type[Provider]] = {
         TclProvider,
         CtsProvider,
         GtfsProvider,
+        WorldGtfsProvider,
         OdptProvider,
         GtfsJpProvider,
         SeibuProvider,

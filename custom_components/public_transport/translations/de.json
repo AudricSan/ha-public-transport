@@ -3,13 +3,13 @@
     "step": {
       "user": {
         "title": "Netz wählen",
-        "description": "Wählen Sie das Verkehrsnetz Ihrer Haltestelle. STAR funktioniert ohne Schlüssel. Île-de-France Mobilités (PRIM-Schlüssel), TCL (Konto bei data.grandlyon.com, eingegeben als login:password) und CTS (Open-Data-Token) benötigen einen kostenlosen Schlüssel. GTFS-RT deckt alle anderen Netze ab, die Echtzeitdaten auf transport.data.gouv.fr veröffentlichen. ODPT deckt Züge und U-Bahnen in Japan ab: Toei funktioniert ohne Schlüssel, die anderen Betreiber benötigen einen kostenlosen ODPT-Schlüssel. GTFS-JP deckt kleine Bahnen und Straßenbahnen in Japan ab und braucht keinen Schlüssel. Seibu (Japan) hat keine offenen Daten: Stattdessen werden die offiziellen Fahrplanseiten gelesen, und es wird kein Schlüssel benötigt. JR East, Osaka Metro und die U-Bahn von Kōbe (Japan) funktionieren genauso, ohne Schlüssel. Subway open data deckt die U-Bahnen von Fukuoka und Nagoya anhand der offenen Fahrpläne der beiden Städte ab und braucht keinen Schlüssel.",
+        "description": "Wählen Sie das Verkehrsnetz Ihrer Haltestelle. STAR funktioniert ohne Schlüssel. Île-de-France Mobilités (PRIM-Schlüssel), TCL (Konto bei data.grandlyon.com, eingegeben als login:password) und CTS (Open-Data-Token) benötigen einen kostenlosen Schlüssel. GTFS-RT deckt alle anderen Netze ab, die Echtzeitdaten auf transport.data.gouv.fr veröffentlichen. ODPT deckt Züge und U-Bahnen in Japan ab: Toei funktioniert ohne Schlüssel, die anderen Betreiber benötigen einen kostenlosen ODPT-Schlüssel. GTFS-JP deckt kleine Bahnen und Straßenbahnen in Japan ab und braucht keinen Schlüssel. Seibu (Japan) hat keine offenen Daten: Stattdessen werden die offiziellen Fahrplanseiten gelesen, und es wird kein Schlüssel benötigt. JR East, Osaka Metro und die U-Bahn von Kōbe (Japan) funktionieren genauso, ohne Schlüssel. Subway open data deckt die U-Bahnen von Fukuoka und Nagoya anhand der offenen Fahrpläne der beiden Städte ab und braucht keinen Schlüssel. GTFS (world) deckt Fahrpläne aus aller Welt ab, die in der Mobility Database (mobilitydatabase.org) aufgeführt sind, etwa SNCB in Belgien; Echtzeitdaten kommen hinzu, wenn die Datenbank einen Feed aufführt, und manche dieser Feeds benötigen einen Schlüssel.",
         "data": {
           "provider": "Netz",
           "api_key": "API-Schlüssel (optional)"
         },
         "data_description": {
-          "api_key": "Erforderlich für Île-de-France Mobilités, TCL und CTS sowie für die ODPT-Betreiber außer Toei; optional für STAR, wo er nur das Tageskontingent erhöht; von GTFS-JP nicht verwendet. Von Subway open data nicht verwendet."
+          "api_key": "Erforderlich für Île-de-France Mobilités, TCL und CTS sowie für die ODPT-Betreiber außer Toei; optional für STAR, wo er nur das Tageskontingent erhöht; von GTFS-JP nicht verwendet. Von Subway open data nicht verwendet. Optional für GTFS (world): wird nur an die Echtzeit-Feeds gesendet, die einen verlangen, nie beim Fahrplan-Download."
         }
       },
       "kind": {
@@ -24,6 +24,13 @@
       "network_search": {
         "title": "Netz suchen",
         "description": "Geben Sie eine Stadt oder einen Netznamen ein. Nur Netze von transport.data.gouv.fr mit Echtzeitdaten (GTFS-RT) werden angezeigt.",
+        "data": {
+          "query": "Stadt oder Netz"
+        }
+      },
+      "world_search": {
+        "title": "Netz suchen",
+        "description": "Geben Sie eine Stadt, einen Ländercode oder einen Netznamen ein. Angezeigt werden die Netze der Mobility Database (mobilitydatabase.org), deren Fahrplan ohne Schlüssel heruntergeladen werden kann; ihre Echtzeitdaten sind enthalten, wenn die Datenbank sie aufführt.",
         "data": {
           "query": "Stadt oder Netz"
         }

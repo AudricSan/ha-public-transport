@@ -3,13 +3,13 @@
     "step": {
       "user": {
         "title": "Elegir una red",
-        "description": "Elija la red de transporte de su parada. STAR funciona sin clave. Île-de-France Mobilités (clave PRIM), TCL (cuenta de data.grandlyon.com, escrita como login:password) y CTS (token de datos abiertos) necesitan una clave gratuita. GTFS-RT cubre todas las demás redes que publican datos en tiempo real en transport.data.gouv.fr. ODPT cubre los trenes y metros de Japón: Toei funciona sin clave, los demás operadores necesitan una clave ODPT gratuita. GTFS-JP cubre pequeños trenes y tranvías de Japón y no necesita clave. Seibu (Japón) no tiene datos abiertos: se leen en su lugar sus páginas oficiales de horarios y no necesita clave. JR East, Osaka Metro y el metro de Kōbe (Japón) funcionan igual, sin clave. Subway open data cubre los metros de Fukuoka y Nagoya a partir de los horarios abiertos de las dos ciudades y no necesita clave.",
+        "description": "Elija la red de transporte de su parada. STAR funciona sin clave. Île-de-France Mobilités (clave PRIM), TCL (cuenta de data.grandlyon.com, escrita como login:password) y CTS (token de datos abiertos) necesitan una clave gratuita. GTFS-RT cubre todas las demás redes que publican datos en tiempo real en transport.data.gouv.fr. ODPT cubre los trenes y metros de Japón: Toei funciona sin clave, los demás operadores necesitan una clave ODPT gratuita. GTFS-JP cubre pequeños trenes y tranvías de Japón y no necesita clave. Seibu (Japón) no tiene datos abiertos: se leen en su lugar sus páginas oficiales de horarios y no necesita clave. JR East, Osaka Metro y el metro de Kōbe (Japón) funcionan igual, sin clave. Subway open data cubre los metros de Fukuoka y Nagoya a partir de los horarios abiertos de las dos ciudades y no necesita clave. GTFS (world) cubre horarios de todo el mundo listados en la Mobility Database (mobilitydatabase.org), como SNCB en Bélgica; el tiempo real se añade cuando la base lista un feed, y algunos de esos feeds requieren una clave.",
         "data": {
           "provider": "Red",
           "api_key": "Clave de API (opcional)"
         },
         "data_description": {
-          "api_key": "Obligatoria para Île-de-France Mobilités, TCL y CTS, y para los operadores de ODPT distintos de Toei; opcional para STAR, donde solo aumenta la cuota diaria; GTFS-JP no la usa. Subway open data no la usa."
+          "api_key": "Obligatoria para Île-de-France Mobilités, TCL y CTS, y para los operadores de ODPT distintos de Toei; opcional para STAR, donde solo aumenta la cuota diaria; GTFS-JP no la usa. Subway open data no la usa. Opcional para GTFS (world): solo se envía a los feeds de tiempo real que la piden, nunca con la descarga de horarios."
         }
       },
       "kind": {
@@ -24,6 +24,13 @@
       "network_search": {
         "title": "Buscar su red",
         "description": "Escriba una ciudad o el nombre de una red. Solo se muestran las redes de transport.data.gouv.fr que publican tiempo real (GTFS-RT).",
+        "data": {
+          "query": "Ciudad o red"
+        }
+      },
+      "world_search": {
+        "title": "Buscar su red",
+        "description": "Escriba una ciudad, un código de país o el nombre de una red. Se muestran las redes de la Mobility Database (mobilitydatabase.org) cuyos horarios se descargan sin clave; su tiempo real se incluye cuando la base lo lista.",
         "data": {
           "query": "Ciudad o red"
         }

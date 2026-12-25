@@ -3,13 +3,13 @@
     "step": {
       "user": {
         "title": "Izvēlieties tīklu",
-        "description": "Izvēlieties savas pieturas transporta tīklu. STAR darbojas bez atslēgas. Île-de-France Mobilités (PRIM atslēga), TCL (data.grandlyon.com konts, ievadīts kā login:password) un CTS (atvērto datu marķieris) prasa bezmaksas atslēgu. GTFS-RT aptver visus citus tīklus, kas publicē reāllaika datus vietnē transport.data.gouv.fr. ODPT aptver vilcienus un metro Japānā: Toei darbojas bez atslēgas, pārējie operatori prasa bezmaksas ODPT atslēgu. GTFS-JP aptver mazos vilcienus un tramvajus Japānā un neprasa atslēgu. Seibu (Japāna) nav atvērto datu: tā vietā tiek lasītas tās oficiālās grafiku lapas, un atslēga nav vajadzīga. JR East, Osaka Metro un Kobes metro (Japāna) darbojas tāpat, bez atslēgas. Subway open data aptver metro Fukuokā un Nagojā, izmantojot abu pilsētu atklātos sarakstus, un neprasa atslēgu.",
+        "description": "Izvēlieties savas pieturas transporta tīklu. STAR darbojas bez atslēgas. Île-de-France Mobilités (PRIM atslēga), TCL (data.grandlyon.com konts, ievadīts kā login:password) un CTS (atvērto datu marķieris) prasa bezmaksas atslēgu. GTFS-RT aptver visus citus tīklus, kas publicē reāllaika datus vietnē transport.data.gouv.fr. ODPT aptver vilcienus un metro Japānā: Toei darbojas bez atslēgas, pārējie operatori prasa bezmaksas ODPT atslēgu. GTFS-JP aptver mazos vilcienus un tramvajus Japānā un neprasa atslēgu. Seibu (Japāna) nav atvērto datu: tā vietā tiek lasītas tās oficiālās grafiku lapas, un atslēga nav vajadzīga. JR East, Osaka Metro un Kobes metro (Japāna) darbojas tāpat, bez atslēgas. Subway open data aptver metro Fukuokā un Nagojā, izmantojot abu pilsētu atklātos sarakstus, un neprasa atslēgu. GTFS (world) aptver kustības grafikus no visas pasaules, kas norādīti Mobility Database (mobilitydatabase.org), piemēram, SNCB Beļģijā; reāllaika dati tiek pievienoti, kad datubāze norāda plūsmu, un dažām no šīm plūsmām ir vajadzīga atslēga.",
         "data": {
           "provider": "Tīkls",
           "api_key": "API atslēga (neobligāta)"
         },
         "data_description": {
-          "api_key": "Obligāta Île-de-France Mobilités, TCL un CTS, kā arī ODPT operatoriem, izņemot Toei; neobligāta STAR, kur tā tikai palielina dienas kvotu; GTFS-JP to neizmanto. Subway open data to neizmanto."
+          "api_key": "Obligāta Île-de-France Mobilités, TCL un CTS, kā arī ODPT operatoriem, izņemot Toei; neobligāta STAR, kur tā tikai palielina dienas kvotu; GTFS-JP to neizmanto. Subway open data to neizmanto. Neobligāta GTFS (world): tiek nosūtīta tikai tām reāllaika plūsmām, kas to pieprasa, nekad kopā ar kustības grafika lejupielādi."
         }
       },
       "kind": {
@@ -24,6 +24,13 @@
       "network_search": {
         "title": "Atrodiet savu tīklu",
         "description": "Ievadiet pilsētu vai tīkla nosaukumu. Tiek rādīti tikai transport.data.gouv.fr tīkli ar reāllaika datiem (GTFS-RT).",
+        "data": {
+          "query": "Pilsēta vai tīkls"
+        }
+      },
+      "world_search": {
+        "title": "Atrodiet savu tīklu",
+        "description": "Ievadiet pilsētu, valsts kodu vai tīkla nosaukumu. Tiek rādīti Mobility Database (mobilitydatabase.org) tīkli, kuru kustības grafiku var lejupielādēt bez atslēgas; reāllaika dati ir iekļauti, ja datubāze tos norāda.",
         "data": {
           "query": "Pilsēta vai tīkls"
         }

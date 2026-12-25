@@ -3,13 +3,13 @@
     "step": {
       "user": {
         "title": "Kies een netwerk",
-        "description": "Kies het vervoersnet van je halte. STAR werkt zonder sleutel. Île-de-France Mobilités (PRIM-sleutel), TCL (account bij data.grandlyon.com, ingevoerd als login:password) en CTS (open-data-token) hebben een gratis sleutel nodig. GTFS-RT dekt alle andere netten die realtime gegevens publiceren op transport.data.gouv.fr. ODPT dekt de treinen en metro's van Japan: Toei werkt zonder sleutel, de andere exploitanten hebben een gratis ODPT-sleutel nodig. GTFS-JP dekt kleine treinen en trams in Japan en heeft geen sleutel nodig. Seibu (Japan) heeft geen open data: in plaats daarvan worden de officiële dienstregelingspagina's gelezen, en er is geen sleutel nodig. JR East, Osaka Metro en de metro van Kobe (Japan) werken op dezelfde manier, zonder sleutel. Subway open data dekt de metro's van Fukuoka en Nagoya, op basis van de open dienstregelingen van beide steden, en heeft geen sleutel nodig.",
+        "description": "Kies het vervoersnet van je halte. STAR werkt zonder sleutel. Île-de-France Mobilités (PRIM-sleutel), TCL (account bij data.grandlyon.com, ingevoerd als login:password) en CTS (open-data-token) hebben een gratis sleutel nodig. GTFS-RT dekt alle andere netten die realtime gegevens publiceren op transport.data.gouv.fr. ODPT dekt de treinen en metro's van Japan: Toei werkt zonder sleutel, de andere exploitanten hebben een gratis ODPT-sleutel nodig. GTFS-JP dekt kleine treinen en trams in Japan en heeft geen sleutel nodig. Seibu (Japan) heeft geen open data: in plaats daarvan worden de officiële dienstregelingspagina's gelezen, en er is geen sleutel nodig. JR East, Osaka Metro en de metro van Kobe (Japan) werken op dezelfde manier, zonder sleutel. Subway open data dekt de metro's van Fukuoka en Nagoya, op basis van de open dienstregelingen van beide steden, en heeft geen sleutel nodig. GTFS (world) dekt dienstregelingen van over de hele wereld uit de Mobility Database (mobilitydatabase.org), zoals SNCB in België; realtime gegevens worden toegevoegd als de database een feed vermeldt, en sommige van die feeds vereisen een sleutel.",
         "data": {
           "provider": "Netwerk",
           "api_key": "API-sleutel (optioneel)"
         },
         "data_description": {
-          "api_key": "Verplicht voor Île-de-France Mobilités, TCL en CTS, en voor de ODPT-exploitanten behalve Toei; optioneel voor STAR, waar hij alleen het dagquotum verhoogt; niet gebruikt door GTFS-JP. Niet gebruikt door Subway open data."
+          "api_key": "Verplicht voor Île-de-France Mobilités, TCL en CTS, en voor de ODPT-exploitanten behalve Toei; optioneel voor STAR, waar hij alleen het dagquotum verhoogt; niet gebruikt door GTFS-JP. Niet gebruikt door Subway open data. Optioneel voor GTFS (world): wordt alleen gestuurd naar de realtime-feeds die er een vragen, nooit bij het downloaden van de dienstregeling."
         }
       },
       "kind": {
@@ -24,6 +24,13 @@
       "network_search": {
         "title": "Je net zoeken",
         "description": "Typ een stad of de naam van een net. Alleen netten van transport.data.gouv.fr met realtime gegevens (GTFS-RT) worden getoond.",
+        "data": {
+          "query": "Stad of net"
+        }
+      },
+      "world_search": {
+        "title": "Je net zoeken",
+        "description": "Typ een stad, een landcode of de naam van een netwerk. De netwerken van de Mobility Database (mobilitydatabase.org) waarvan de dienstregeling zonder sleutel te downloaden is, worden getoond; hun realtime gegevens zijn inbegrepen als de database ze vermeldt.",
         "data": {
           "query": "Stad of net"
         }

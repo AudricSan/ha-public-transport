@@ -3,13 +3,13 @@
     "step": {
       "user": {
         "title": "Välj ett nätverk",
-        "description": "Välj trafiknätet för din hållplats. STAR fungerar utan nyckel. Île-de-France Mobilités (PRIM-nyckel), TCL (konto på data.grandlyon.com, angivet som login:password) och CTS (open data-token) kräver en gratis nyckel. GTFS-RT täcker alla andra nät som publicerar realtidsdata på transport.data.gouv.fr. ODPT täcker tåg och tunnelbanor i Japan: Toei fungerar utan nyckel, de andra operatörerna kräver en gratis ODPT-nyckel. GTFS-JP täcker små tåg och spårvagnar i Japan och kräver ingen nyckel. Seibu (Japan) har inga öppna data: i stället läses dess officiella tidtabellssidor, och ingen nyckel behövs. JR East, Osaka Metro och Kobes tunnelbana (Japan) fungerar på samma sätt, utan nyckel. Subway open data täcker tunnelbanorna i Fukuoka och Nagoya utifrån de två städernas öppna tidtabeller och kräver ingen nyckel.",
+        "description": "Välj trafiknätet för din hållplats. STAR fungerar utan nyckel. Île-de-France Mobilités (PRIM-nyckel), TCL (konto på data.grandlyon.com, angivet som login:password) och CTS (open data-token) kräver en gratis nyckel. GTFS-RT täcker alla andra nät som publicerar realtidsdata på transport.data.gouv.fr. ODPT täcker tåg och tunnelbanor i Japan: Toei fungerar utan nyckel, de andra operatörerna kräver en gratis ODPT-nyckel. GTFS-JP täcker små tåg och spårvagnar i Japan och kräver ingen nyckel. Seibu (Japan) har inga öppna data: i stället läses dess officiella tidtabellssidor, och ingen nyckel behövs. JR East, Osaka Metro och Kobes tunnelbana (Japan) fungerar på samma sätt, utan nyckel. Subway open data täcker tunnelbanorna i Fukuoka och Nagoya utifrån de två städernas öppna tidtabeller och kräver ingen nyckel. GTFS (world) täcker tidtabeller från hela världen som finns i Mobility Database (mobilitydatabase.org), till exempel SNCB i Belgien; realtidsdata läggs till när databasen anger ett flöde, och vissa av dessa flöden kräver en nyckel.",
         "data": {
           "provider": "Nätverk",
           "api_key": "API-nyckel (valfri)"
         },
         "data_description": {
-          "api_key": "Krävs för Île-de-France Mobilités, TCL och CTS samt för ODPT-operatörerna utom Toei; valfri för STAR, där den bara höjer dagskvoten; används inte av GTFS-JP. Används inte av Subway open data."
+          "api_key": "Krävs för Île-de-France Mobilités, TCL och CTS samt för ODPT-operatörerna utom Toei; valfri för STAR, där den bara höjer dagskvoten; används inte av GTFS-JP. Används inte av Subway open data. Valfri för GTFS (world): skickas bara till de realtidsflöden som kräver en, aldrig vid hämtningen av tidtabellen."
         }
       },
       "kind": {
@@ -24,6 +24,13 @@
       "network_search": {
         "title": "Hitta ditt nät",
         "description": "Skriv en stad eller ett nätnamn. Endast nät från transport.data.gouv.fr med realtidsdata (GTFS-RT) visas.",
+        "data": {
+          "query": "Stad eller nät"
+        }
+      },
+      "world_search": {
+        "title": "Hitta ditt nät",
+        "description": "Skriv en stad, en landskod eller ett nätverksnamn. Nätverk i Mobility Database (mobilitydatabase.org) vars tidtabell kan hämtas utan nyckel visas; deras realtidsdata ingår när databasen anger dem.",
         "data": {
           "query": "Stad eller nät"
         }

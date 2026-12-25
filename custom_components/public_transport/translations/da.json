@@ -3,13 +3,13 @@
     "step": {
       "user": {
         "title": "Vælg et netværk",
-        "description": "Vælg trafiknettet for dit stoppested. STAR virker uden nøgle. Île-de-France Mobilités (PRIM-nøgle), TCL (konto hos data.grandlyon.com, skrevet som login:password) og CTS (open data-token) kræver en gratis nøgle. GTFS-RT dækker alle andre net, der udgiver realtidsdata på transport.data.gouv.fr. ODPT dækker tog og metroer i Japan: Toei virker uden nøgle, de andre operatører kræver en gratis ODPT-nøgle. GTFS-JP dækker små tog og sporvogne i Japan og kræver ingen nøgle. Seibu (Japan) har ingen åbne data: i stedet læses dens officielle køreplansider, og der skal ingen nøgle til. JR East, Osaka Metro og Kobes metro (Japan) fungerer på samme måde, uden nøgle. Subway open data dækker metroerne i Fukuoka og Nagoya ud fra de to byers åbne køreplaner og kræver ingen nøgle.",
+        "description": "Vælg trafiknettet for dit stoppested. STAR virker uden nøgle. Île-de-France Mobilités (PRIM-nøgle), TCL (konto hos data.grandlyon.com, skrevet som login:password) og CTS (open data-token) kræver en gratis nøgle. GTFS-RT dækker alle andre net, der udgiver realtidsdata på transport.data.gouv.fr. ODPT dækker tog og metroer i Japan: Toei virker uden nøgle, de andre operatører kræver en gratis ODPT-nøgle. GTFS-JP dækker små tog og sporvogne i Japan og kræver ingen nøgle. Seibu (Japan) har ingen åbne data: i stedet læses dens officielle køreplansider, og der skal ingen nøgle til. JR East, Osaka Metro og Kobes metro (Japan) fungerer på samme måde, uden nøgle. Subway open data dækker metroerne i Fukuoka og Nagoya ud fra de to byers åbne køreplaner og kræver ingen nøgle. GTFS (world) dækker køreplaner fra hele verden, som er angivet i Mobility Database (mobilitydatabase.org), f.eks. SNCB i Belgien; realtidsdata tilføjes, når databasen angiver et feed, og nogle af disse feeds kræver en nøgle.",
         "data": {
           "provider": "Netværk",
           "api_key": "API-nøgle (valgfri)"
         },
         "data_description": {
-          "api_key": "Påkrævet for Île-de-France Mobilités, TCL og CTS samt for ODPT-operatørerne undtagen Toei; valgfri for STAR, hvor den kun hæver den daglige kvote; bruges ikke af GTFS-JP. Bruges ikke af Subway open data."
+          "api_key": "Påkrævet for Île-de-France Mobilités, TCL og CTS samt for ODPT-operatørerne undtagen Toei; valgfri for STAR, hvor den kun hæver den daglige kvote; bruges ikke af GTFS-JP. Bruges ikke af Subway open data. Valgfri for GTFS (world): sendes kun til de realtidsfeeds, der kræver en, aldrig sammen med hentningen af køreplanen."
         }
       },
       "kind": {
@@ -24,6 +24,13 @@
       "network_search": {
         "title": "Find dit net",
         "description": "Skriv en by eller et netnavn. Kun net fra transport.data.gouv.fr med realtidsdata (GTFS-RT) vises.",
+        "data": {
+          "query": "By eller net"
+        }
+      },
+      "world_search": {
+        "title": "Find dit net",
+        "description": "Skriv en by, en landekode eller et netværksnavn. Netværk fra Mobility Database (mobilitydatabase.org), hvis køreplan kan hentes uden nøgle, vises; deres realtidsdata er med, når databasen angiver dem.",
         "data": {
           "query": "By eller net"
         }
