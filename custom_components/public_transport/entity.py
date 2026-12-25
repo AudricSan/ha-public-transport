@@ -188,7 +188,7 @@ class JourneyEntity(AlertSources, CoordinatorEntity[JourneyCoordinator]):
     @staticmethod
     def line_ids(journeys: list[Journey]) -> list[str]:
         """The lines the journeys ride, each once."""
-        return list(dict.fromkeys(leg.line_id for journey in journeys for leg in journey.trains))
+        return list(dict.fromkeys(part.line_id for journey in journeys for leg in journey.trains for part in leg.parts))
 
     def visible_alerts(self, line_ids: list[str]) -> list[Alert]:
         """The alerts of the sources the journey ticked: the network's on the lines it rides, and the others."""
@@ -249,7 +249,13 @@ class JourneyEntity(AlertSources, CoordinatorEntity[JourneyCoordinator]):
             "line": (line.short_name if line else leg.line_id.partition("|")[2]) or None,
             "color": line.color if line else None,
             "text_color": line.text_color if line else None,
-            "network": self.coordinator.network_names.get(leg.network),
+            # A train that goes on on the rails of another company lists them all.
+            "network": ", ".join(
+                dict.fromkeys(
+                    name for part in leg.parts if (name := self.coordinator.network_names.get(part.network)) is not None
+                )
+            )
+            or None,
             "direction": leg.direction or None,
             "train_number": leg.train_number,
             "origin": leg.origin,

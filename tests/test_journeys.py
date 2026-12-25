@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 from custom_components.public_transport import journeys as engine
+from custom_components.public_transport.entity import JourneyEntity
 from custom_components.public_transport.providers.gtfs_rt import STOP_SKIPPED, StopTimeUpdate, TripUpdate
 
 from .journey_data import ZONE, write
@@ -397,6 +400,144 @@ def test_stations_of_the_same_name_far_apart_stay_two(tmp_path) -> None:
 def _static(tmp_path: Path, key: str, stops: dict[str, tuple[str, float, float]]):
     trips = {f"t{i}": ("L1", "DAILY", "x", [(sid, "08:00"), (sid, "08:10")]) for i, sid in enumerate(stops)}
     return key, write(tmp_path / key, stops, trips)
+
+
+# ── A train that goes on on another network ─────────────────────────────────────────────────────────────────────────
+def _hand_over(
+    tmp_path: Path,
+    *,
+    second: str = "08:35",
+    numbers: tuple[str, str] = ("740", "740"),
+    first_goes_on: bool = False,
+    second_begins_here: bool = True,
+    headsign: str = "Ccc",
+) -> list[engine.Network]:
+    """n1 runs A to B (08:30) as "t1" toward `headsign`, n2 runs B (next to n1's, same name) to C as "t1", and "later"
+    at 09:00 (no number).
+    The second begins at B at `second`, unless it begins at Z before; the first goes on to D when asked."""
+    tmp_path.mkdir(exist_ok=True)
+    stops = {"B": (BBB, LAT + 0.05 + 0.0027, LON), "C": STOPS["C"], "Z": stop("Zzz", 9)}
+    first = [("A", "08:10"), ("B", "08:30")] + ([("D", "08:40")] if first_goes_on else [])
+    onward = [("B", second), ("C", "08:50")]
+    if not second_begins_here:
+        onward = [("Z", "08:20"), *onward]
+    one = build(tmp_path, "n1", {"t1": ("L1", "DAILY", headsign, first)}, numbers={"t1": numbers[0]})
+    two = build(
+        tmp_path,
+        "n2",
+        {"t1": ("L2", "DAILY", "Ccc", onward), "later": ("L2", "DAILY", "Ccc", [("B", "09:00"), ("C", "09:20")])},
+        stops=stops,
+        numbers={"t1": numbers[1]},
+    )
+    return [one, two]
+
+
+def test_the_same_train_going_on_to_another_network_is_one_leg_and_no_change(tmp_path) -> None:
+    [journey, *_] = engine.plan(_hand_over(tmp_path), {}, at("n1:A"), at("n2:C"), NOW, count=3)
+    assert shape(journey) == [("L1", AAA, CCC, "08:10", "08:50")]
+    assert (journey.changes, journey.minutes, len(journey.legs)) == (0, 40, 1)
+    [leg] = journey.trains
+    # The first run's network and line, the direction and the arrival of the last one.
+    assert (leg.network, leg.line_id, leg.train_number, leg.direction) == ("n1", "n1|L1", "740", "Ccc")
+    assert [(part.network, part.origin, part.destination) for part in leg.parts] == [
+        ("n1", AAA, BBB),
+        ("n2", BBB, CCC),
+    ]
+
+
+def test_a_gap_up_to_the_window_is_the_same_train_a_longer_one_is_not(tmp_path) -> None:
+    [journey, *_] = engine.plan(_hand_over(tmp_path / "ten", second="08:40"), {}, at("n1:A"), at("n2:C"), NOW, count=1)
+    assert shape(journey) == [("L1", AAA, CCC, "08:10", "08:50")]
+    # Eleven minutes after: another train, so a walk and the next one.
+    [journey, *_] = engine.plan(
+        _hand_over(tmp_path / "eleven", second="08:41"), {}, at("n1:A"), at("n2:C"), NOW, count=1
+    )
+    assert [leg[0] for leg in shape(journey)] == ["L1", "walk", "L2"]
+    assert journey.changes == 1
+
+
+def test_trains_with_other_numbers_or_none_are_not_the_same_train(tmp_path) -> None:
+    for name, numbers in (("other", ("740", "742")), ("none", ("", "")), ("one", ("740", ""))):
+        networks = _hand_over(tmp_path / name, numbers=numbers)
+        [journey, *_] = engine.plan(networks, {}, at("n1:A"), at("n2:C"), NOW, count=1)
+        # A walk of 7 minutes does not catch the 08:35: the 09:00 is taken, with a change.
+        assert [leg[0] for leg in shape(journey)] == ["L1", "walk", "L2"], name
+        assert (journey.changes, f"{journey.arrival:%H:%M}") == (1, "09:20"), name
+
+
+def test_trains_of_one_number_and_other_names_are_not_the_same_train(tmp_path) -> None:
+    # A Sonic 2 that ends where a Nozomi 2 begins: two trains.
+    networks = _hand_over(tmp_path, headsign="Limited Express Sonic Bbb")
+    [journey, *_] = engine.plan(networks, {}, at("n1:A"), at("n2:C"), NOW, count=1)
+    assert [leg[0] for leg in shape(journey)] == ["L1", "walk", "L2"]
+    # The type of a train is no name: "Shinkansen Sakura" and "Sakura" are one.
+    assert engine._train_names("Shinkansen Sakura Shin-Ōsaka") == {"sakura", "shin-osaka"}
+    assert engine._train_names("新幹線さくら 新大阪") == engine._train_names("さくら 新大阪")
+    assert not engine._train_names("Limited Express 12")
+
+
+def test_a_train_must_end_where_the_other_begins(tmp_path) -> None:
+    # The first goes on past B: it does not end there.
+    [journey, *_] = engine.plan(
+        _hand_over(tmp_path / "goes_on", first_goes_on=True), {}, at("n1:A"), at("n2:C"), NOW, count=1
+    )
+    assert [leg[0] for leg in shape(journey)] == ["L1", "walk", "L2"]
+    # The second begins before B (at Z): it does not begin there.
+    [journey, *_] = engine.plan(
+        _hand_over(tmp_path / "begins_before", second_begins_here=False), {}, at("n1:A"), at("n2:C"), NOW, count=1
+    )
+    assert [leg[0] for leg in shape(journey)] == ["L1", "walk", "L2"]
+    assert journey.changes == 1
+
+
+def test_a_train_going_on_counts_one_train_among_the_changes(tmp_path) -> None:
+    networks = _hand_over(tmp_path)
+    # A first train to A (n1), then the train that goes on: one change.
+    extra = build(tmp_path, "n3", {"t0": ("L0", "DAILY", "Aaa", [("E", "07:50"), ("A", "08:00")])}, stops=STOPS)
+    # n3 has A and E too: A of n3 and of n1 are the same place, a walk of 2 minutes.
+    [journey, *_] = engine.plan([*networks, extra], {}, at("n3:E"), at("n2:C"), NOW, count=1)
+    assert [leg[0] for leg in shape(journey)] == ["L0", "walk", "L1"]
+    assert journey.changes == 1 and len(journey.trains) == 2
+
+
+def test_two_runs_of_a_network_with_the_same_number_are_not_joined(tmp_path) -> None:
+    net = build(
+        tmp_path,
+        "n1",
+        {
+            "t1": ("L1", "DAILY", "Bbb", [("A", "08:10"), ("B", "08:30")]),
+            "t2": ("L2", "DAILY", "Ccc", [("B", "08:35"), ("C", "08:50")]),
+        },
+        numbers={"t1": "740", "t2": "740"},
+    )
+    [journey] = engine.plan([net], {}, at("n1:A"), at("n1:C"), NOW, count=1)
+    assert shape(journey) == [("L1", AAA, BBB, "08:10", "08:30"), ("L2", BBB, CCC, "08:35", "08:50")]
+    assert journey.changes == 1 and all(not leg.runs for leg in journey.trains)
+
+
+def test_a_delay_that_passes_the_departure_of_the_next_run_breaks_the_join(tmp_path) -> None:
+    networks = _hand_over(tmp_path)
+    # Three minutes late at B (08:33): the 08:35 of the other network still leaves after it.
+    updates = {"n1": {"t1": update("t1", late(2, 180))}}
+    [journey, *_] = engine.plan(networks, updates, at("n1:A"), at("n2:C"), NOW, count=1)
+    assert shape(journey) == [("L1", AAA, CCC, "08:10", "08:50")]
+    assert journey.trains[0].realtime is True
+    # Six minutes late (08:36): it is not waited for, and the 09:00 is taken.
+    updates = {"n1": {"t1": update("t1", late(2, 360))}}
+    [journey, *_] = engine.plan(networks, updates, at("n1:A"), at("n2:C"), NOW, count=1)
+    assert [leg[0] for leg in shape(journey)] == ["L1", "walk", "L2"]
+    assert f"{journey.arrival:%H:%M}" == "09:20"
+
+
+def test_the_runs_of_a_leg_that_goes_on_are_all_listed_in_the_attributes() -> None:
+    first = engine.Leg("train", "A", "B", NOW, NOW, network="n1", line_id="n1|L1", direction="x", realtime=False)
+    second = engine.Leg("train", "B", "C", NOW, NOW, network="n2", line_id="n2|L2", direction="y", realtime=True)
+    leg = replace(first, destination="C", runs=(first, second))
+    assert [part.network for part in leg.parts] == ["n1", "n2"] and first.parts == (first,)
+    entity = SimpleNamespace(coordinator=SimpleNamespace(network_names={"n1": "One", "n2": "Two"}))
+    assert JourneyEntity.leg_dict(entity, leg)["network"] == "One, Two"
+    assert JourneyEntity.leg_dict(entity, first)["network"] == "One"
+    assert JourneyEntity.line_ids([engine.Journey((leg,))]) == ["n1|L1", "n2|L2"]
 
 
 # ── Real time ─────────────────────────────────────────────────────────────────────────────────────────────────────

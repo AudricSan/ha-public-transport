@@ -35,9 +35,11 @@ def zip_bytes(
     exceptions: tuple[str, ...] = (),
     zone: str = ZONE,
     extra_services: dict[str, str] | None = None,
+    numbers: dict[str, str] | None = None,
 ) -> bytes:
     """A network as a GTFS zip: `stops` are id -> (name, latitude, longitude); `trips` are trip id -> (line, service,
-    headsign, [(stop id, call), ...]); `exceptions` are calendar_dates rows "service,YYYYMMDD,type"."""
+    headsign, [(stop id, call), ...]); `exceptions` are calendar_dates rows "service,YYYYMMDD,type"; `numbers` are
+    trip id -> train number (trip_short_name)."""
     services = {**SERVICES, **(extra_services or {})}
     lines = sorted({line for line, *_ in trips.values()})
     times = []
@@ -58,8 +60,11 @@ def zip_bytes(
             *(f"{line},A,{line},,1,0067B0," for line in lines),
         ),
         "trips.txt": _csv(
-            "route_id,service_id,trip_id,trip_headsign,direction_id",
-            *(f"{line},{service},{trip_id},{head},0" for trip_id, (line, service, head, _) in trips.items()),
+            "route_id,service_id,trip_id,trip_headsign,direction_id,trip_short_name",
+            *(
+                f"{line},{service},{trip_id},{head},0,{(numbers or {}).get(trip_id, '')}"
+                for trip_id, (line, service, head, _) in trips.items()
+            ),
         ),
         "calendar.txt": _csv(
             "service_id," + ",".join(DAYS) + ",start_date,end_date",

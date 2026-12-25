@@ -1157,6 +1157,13 @@ async def test_the_zip_is_not_made_at_each_batch_but_at_once_for_a_needed_page(
     wall[0] += 60
     await provider.departures([stop, other])
     assert len(made) == count
+    # A new way of putting the trains together makes it again from the same pages, once.
+    monkeypatch.setattr(SeibuProvider, "build_version", 1)
+    for _ in range(2):
+        wall[0] += 16 * 60
+        await provider.departures([stop, other])
+    assert len(made) == count + 1
+    assert json.loads(provider._paths()[1].read_text())["build"] == 1
 
 
 async def test_the_option_of_an_entry_reaches_the_provider_of_its_network(hass, aioclient_mock, tmp_path, monkeypatch):

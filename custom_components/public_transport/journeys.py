@@ -12,6 +12,13 @@ arrive about the same time is not lost to a faster one with more of them.
   stop (any network) `WALK_BASE` seconds plus the distance, to stops within `WALK_RADIUS` or, for the same name,
   `SAME_NAME_RADIUS`. Two walks never follow each other, and a walk at the start leaves the stops of the chosen
   station for other stops, as one at the end reaches them from other stops.
+- A train that goes on from one network to another (a Shinkansen published by two companies, each for its own rails)
+  is two runs with the same train number and a name in common in their headsigns (the type of train left aside, so
+  that a Sonic 2 is no Nozomi 2; a run with no such word is joined on the number alone): the first one ends at a
+  stop, the second begins at a stop of the same name within `SAME_NAME_RADIUS`, at most `JOIN_WINDOW` after. Going
+  from the one to the other is staying in the train: no walk, no `MIN_CHANGE`, no change counted, and one leg for
+  both (see `Leg.runs`). The second run is boarded only when
+  the first has arrived by its departure (a delay that passes it breaks the join: the train is not waited for).
 - The journey kept is the one whose arrival plus `CHANGE_PENALTY` for each change is the lowest, then the latest
   departure that still arrives as soon and with as few trains. The next ones are searched from just after it.
 - Real time (GTFS-RT trip updates) is applied to the runs it concerns before the scan: delays can break a change, and a
@@ -25,8 +32,9 @@ from __future__ import annotations
 import threading
 from array import array
 from bisect import bisect_left, bisect_right
+from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta, tzinfo
 from itertools import islice, pairwise
 from math import cos, hypot, radians
@@ -45,6 +53,17 @@ WALK_SPEED = 1.0
 # Stops this far apart (metres, as the crow flies) are a walk away; stops of the same name, this far.
 WALK_RADIUS = 400
 SAME_NAME_RADIUS = 800
+# A run that ends and a run of another network with the same train number that begins at a stop of the same name nearby
+# are one train when the second leaves at most this many seconds after the first has arrived.
+JOIN_WINDOW = 600
+# The words of a headsign that are the type of a train, not its name (folded, as `fold` writes them).
+TRAIN_KINDS = tuple(
+    fold(kind)
+    for kind in (
+        *("新幹線", "特急", "急行", "快速", "普通"),
+        *("shinkansen", "limited", "express", "rapid", "local", "special"),
+    )
+)
 # Seconds needed to change trains at the same stop.
 MIN_CHANGE = 60
 # A change is worth this many seconds of arrival: a simpler journey is preferred unless it arrives much later.
@@ -65,6 +84,9 @@ KIND_TRAIN, KIND_WALK = "train", "walk"
 # A connection: (departure, arrival, from stop, to stop, run, position of the first call in its trip, position of the
 # second, flags); times are seconds since the epoch, stops and runs are numbers over all the networks.
 type Connection = tuple[int, int, int, int, int, int, int, int]
+# A run that ends: (its last stop, the (run, first stop) of those the same train goes on as); stops and runs are
+# numbers over all the networks.
+type Join = tuple[int, tuple[tuple[int, int], ...]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,6 +107,15 @@ class Leg:
     # The timetable's departure, when real time moved it.
     scheduled: datetime | None = None
     realtime: bool = False
+    # A train that goes on from one network to another is one leg from where it starts to where it ends, with the
+    # direction of the last run; the network, the line and the departure are the first run's. Its runs, one for each
+    # network (as legs of their own), are here; a leg of a single run has none.
+    runs: tuple[Leg, ...] = ()
+
+    @property
+    def parts(self) -> tuple[Leg, ...]:
+        """The runs of the train, one for each network it rides."""
+        return self.runs or (self,)
 
     @property
     def delay(self) -> int | None:
@@ -191,6 +222,8 @@ class Network:
         self.coords: list[tuple[float, float] | None] = []
         self.names: list[frozenset[str]] = []
         self.templates: dict[str, _Template] = {}
+        # Train number -> the trips that have one (those a train of another network may go on as).
+        self.numbered: dict[str, list[str]] = {}
         self.days: dict[date, _Day] = {}
         self._built = False
         self._lock = threading.Lock()
@@ -239,6 +272,8 @@ class Network:
                 template.sequence.append(sequence)
                 template.flags.append((BOARD if board else 0) | (ALIGHT if alight else 0))
             self.templates[trip_id] = template
+            if number := self.static.trips[trip_id][4]:
+                self.numbered.setdefault(number, []).append(trip_id)
 
     def _build_day(self, day: date) -> _Day:
         base = self.base(day)
@@ -293,6 +328,19 @@ def network_for(key: str, name: str, static: GtfsStatic, zone: tzinfo, version: 
 def _metres(a: tuple[float, float], b: tuple[float, float]) -> float:
     """The distance between two points (latitude, longitude), as the crow flies."""
     return 111_195 * hypot(b[0] - a[0], (b[1] - a[1]) * cos(radians((a[0] + b[0]) / 2)))
+
+
+def _train_names(headsign: str) -> frozenset[str]:
+    """The words of a headsign that can name a train ("Shinkansen Sakura Shin-Ōsaka", "新幹線さくら 新大阪"): folded,
+    without the type of train, before or as a word of its own, nor the numbers."""
+    names = set()
+    for written in fold(headsign).split():
+        word = written
+        for kind in TRAIN_KINDS:
+            word = word.removeprefix(kind)
+        if word and not word.isdigit() and word not in TRAIN_KINDS:
+            names.add(word)
+    return frozenset(names)
 
 
 def _near(points: Sequence[tuple[float, float] | None], radius: float) -> Iterable[tuple[int, int, float]]:
@@ -464,9 +512,11 @@ class _Scan:
         walks: dict[int, list[tuple[int, int]]],
         origin: frozenset[int],
         destination: frozenset[int],
+        joins: Mapping[int, Join] | None = None,
     ) -> None:
         self.connections = connections
         self.walks = walks
+        self.joins = joins or {}
         self.origin = origin
         self.destination = destination
 
@@ -478,6 +528,10 @@ class _Scan:
         foot: dict[int, list[_Label | None]] = {}
         # run -> number of trains -> (label the run was boarded from, the connection boarded)
         riding: dict[int, dict[int, tuple[_Label, Connection]]] = {}
+        # run -> number of trains -> (label of the run the train comes from, the stop it goes on at): the runs that a
+        # train which has just ended goes on as
+        pending: dict[int, dict[int, tuple[_Label, int]]] = {}
+        joins = self.joins
         slots = max_trains + 1
         for stop in self.origin:
             foot[stop] = [_Label(start, stop, 0, True, None)] + [None] * max_trains
@@ -496,11 +550,24 @@ class _Scan:
             if departure >= until:
                 break
             rides = riding.get(run)
-            if (rides is None and origin not in trains and origin not in foot) or arrival > limit:
+            waiting = pending.get(run)
+            if (rides is None and waiting is None and origin not in trains and origin not in foot) or arrival > limit:
                 continue
             for count in range(1, max_trains + 1):
                 ride = rides.get(count) if rides else None
-                if ride is None:
+                carried = waiting.get(count) if waiting else None
+                if (
+                    carried is not None
+                    and flags & BOARD
+                    and carried[1] == origin
+                    and carried[0].arrival <= departure
+                    and (ride is None or ride[1] == connection)
+                ):
+                    # The train goes on: no train more, and no change.
+                    if rides is None:
+                        rides = riding[run] = {}
+                    ride = rides[count] = (carried[0], connection)
+                elif ride is None:
                     if not flags & BOARD:
                         continue
                     ready = self._ready(trains, foot, origin, count - 1, departure, run)
@@ -511,6 +578,14 @@ class _Scan:
                     ride = rides[count] = (ready, connection)
                 if not flags & ALIGHT:
                     continue
+                if (join := joins.get(run)) is not None and join[0] == target:
+                    # The run ends here and the train goes on as other runs: kept even when another train got here
+                    # sooner, which is no reason to lose this one.
+                    ended = _Label(arrival, target, count, False, ride[0], ride[1], connection)
+                    for follower, stop in join[1]:
+                        old = pending.setdefault(follower, {}).get(count)
+                        if old is None or ended.arrival < old[0].arrival:
+                            pending[follower][count] = (ended, stop)
                 slot = trains.setdefault(target, [None] * slots)
                 old = slot[count]
                 if (old is not None and old.arrival <= arrival) or any(
@@ -610,6 +685,7 @@ class _Plan:
         self.live: list[Connection] = []
         for number, day, built, base_run in self.days:
             self._apply(number, day, built, base_run, updates.get(networks[number].key) or {})
+        self.joins = self._joins()
 
     def stops(self, places: Iterable[tuple[str, str]]) -> frozenset[int]:
         """The numbers of stops of the networks given (key, stop id); a stop of another network is unknown."""
@@ -620,6 +696,56 @@ class _Plan:
             if number is not None and stop_id in self.networks[number].stop_index:
                 found.add(self.offsets[number] + self.networks[number].stop_index[stop_id])
         return frozenset(found)
+
+    def _joins(self) -> dict[int, Join]:
+        """The runs that end where the same train goes on as a run of another network: the same train number, a stop of
+        the same name within `SAME_NAME_RADIUS`, leaving from 0 to `JOIN_WINDOW` seconds after the first one arrives."""
+        counts = Counter(number for network in self.networks for number in network.numbered)
+        shared = {number for number, found in counts.items() if found > 1}
+        # Train number -> (network, run, stop of the network, time, names of the headsign) of the end of each run, and
+        # of its beginning.
+        ends: dict[str, list[tuple[int, int, int, int, frozenset[str]]]] = {}
+        starts: dict[str, list[tuple[int, int, int, int, frozenset[str]]]] = {}
+        for number, _, built, base_run in self.days:
+            network = self.networks[number]
+            for train_number in shared.intersection(network.numbered):
+                for trip_id in network.numbered[train_number]:
+                    run = built.index.get(trip_id)
+                    if run is None:
+                        continue
+                    template = network.templates[trip_id]
+                    names = _train_names(network.static.trips[trip_id][2])
+                    last = (number, base_run + run, template.stops[-1], built.base + template.arrival[-1], names)
+                    first = (number, base_run + run, template.stops[0], built.base + template.departure[0], names)
+                    ends.setdefault(train_number, []).append(last)
+                    starts.setdefault(train_number, []).append(first)
+        joins: dict[int, Join] = {}
+        for train_number, found in ends.items():
+            for a, run, stop, arrived, names in found:
+                followers = tuple(
+                    (other_run, self.offsets[b] + other_stop)
+                    for b, other_run, other_stop, left, other_names in starts[train_number]
+                    if b != a
+                    and 0 <= left - arrived <= JOIN_WINDOW
+                    # The numbers of two companies' trains often meet (a Sonic 2, a Nozomi 2): the names must too.
+                    and (not names or not other_names or bool(names & other_names))
+                    and self._same_station(a, stop, b, other_stop)
+                )
+                if followers:
+                    joins[run] = (self.offsets[a] + stop, followers)
+        return joins
+
+    def _same_station(self, a: int, stop: int, b: int, other: int) -> bool:
+        """Whether a stop of the network `a` and one of the network `b` (by their own numbers) have a name in common and
+        are within `SAME_NAME_RADIUS` of each other."""
+        first, second = self.networks[a], self.networks[b]
+        here, there = first.coords[stop], second.coords[other]
+        return (
+            here is not None
+            and there is not None
+            and bool(first.names[stop] & second.names[other])
+            and _metres(here, there) <= SAME_NAME_RADIUS
+        )
 
     # ── Real time ────────────────────────────────────────────────────────────────────────────────────────────────
     def _apply(self, number: int, day: date, built: _Day, base_run: int, updates: dict[str, TripUpdate]) -> None:
@@ -709,7 +835,21 @@ class _Plan:
         legs = []
         for position, step in enumerate(chain):
             if step.board is not None and step.alight is not None:
-                legs.append(self._train(step.board, step.alight))
+                leg = self._train(step.board, step.alight)
+                if step.prev is not None and step.prev.alight is not None and step.prev.trains == step.trains:
+                    # A run of the same train on another network (no train more): one leg with the run before.
+                    before = legs[-1]
+                    leg = replace(
+                        before,
+                        destination=leg.destination,
+                        arrival=leg.arrival,
+                        direction=leg.direction or before.direction,
+                        realtime=before.realtime or leg.realtime,
+                        runs=(*before.parts, leg),
+                    )
+                    legs[-1] = leg
+                else:
+                    legs.append(leg)
                 continue
             assert step.prev is not None
             seconds = step.arrival - step.prev.arrival
@@ -782,7 +922,7 @@ def plan(
     for span in (horizon, lookahead):
         last = scene.now + int(span.total_seconds())
         high = last + MAX_DURATION
-        scan = _Scan(scene.window(scene.now, high), walks, start, goal)
+        scan = _Scan(scene.window(scene.now, high), walks, start, goal, scene.joins)
         found = _collect(scene, scan, scene.now, last, high, count)
         if found:
             return _undominated(found)[:count]

@@ -380,6 +380,9 @@ class StationPagesProvider(JapanProvider):
     route_type: ClassVar[int] = ROUTE_TRAIN
     # The days (month, day) the company runs its holiday timetable every year besides the national holidays.
     extra_holidays: ClassVar[tuple[tuple[int, int], ...]] = ()
+    # The way the company's trains are put together from its pages: bumped whenever it changes, so that the zip is made
+    # again from the pages kept, even when none of them changed.
+    build_version: ClassVar[int] = 0
     _MAPS: ClassVar[dict[type, LineMap]] = {}
 
     def __init__(self, session: aiohttp.ClientSession, api_key: str | None = None, **kwargs: Any) -> None:
@@ -526,7 +529,11 @@ class StationPagesProvider(JapanProvider):
         store = self._store()
         await self._executor(store.load)
         now = _wall()
-        built = bool(await self._executor(path.exists)) and meta.get("url") == self.feed.gtfs_url
+        built = (
+            bool(await self._executor(path.exists))
+            and meta.get("url") == self.feed.gtfs_url
+            and meta.get("build", 0) == self.build_version
+        )
         if (
             not built
             or self._unread(store, now)
@@ -563,14 +570,16 @@ class StationPagesProvider(JapanProvider):
         now = _wall()
         signature = self._signature(store, now)
         meta = await self._executor(_read_json, meta_path)
-        # The zip is made again only when a page changed (its time stamp, for the journeys, tells a new file).
+        # The zip is made again only when a page changed, or the way it is made (its time stamp, for the journeys,
+        # tells a new file).
         if (
             meta.get("url") != self.feed.gtfs_url
+            or meta.get("build", 0) != self.build_version
             or not await self._executor(path.exists)
             or (meta.get("signature") != signature and self._rebuild_due(store, meta, now))
         ):
             await self._executor(self._write_zip, path, store, now)
-            meta = {"signature": signature, "built": now, "month": self._month_of(now)}
+            meta = {"signature": signature, "built": now, "month": self._month_of(now), "build": self.build_version}
         await self._executor(_write_json, meta_path, {**meta, "url": self.feed.gtfs_url, "fetched": now})
         usable = store.usable(now)
         missing = [page for page in sorted(self._needed()) if page not in usable]

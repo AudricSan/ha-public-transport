@@ -567,7 +567,8 @@ def _targets(entry: PublicTransportConfigEntry) -> list[tuple[Provider, set[str]
         ridden: dict[str, set[str]] = defaultdict(set)
         for journey in coordinator.journeys_now():
             for leg in journey.trains:
-                ridden[leg.network].add(leg.line_id.partition("|")[2])
+                for part in leg.parts:
+                    ridden[part.network].add(part.line_id.partition("|")[2])
         ends: dict[str, list[str]] = defaultdict(list)
         for place in (coordinator.origin, coordinator.destination):
             for key, stop in place.stops:
