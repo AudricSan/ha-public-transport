@@ -13,6 +13,7 @@
 
 ### Fixes
 - JR East: the loop of the Yamanote line (環状運転) has an English destination, *Loop*.
+- JR East: the index of a station whose only line is closed for a while (every timetable greyed out, as on the Rikuu East Line in December 2026) is read as a station with no timetable, instead of warning at every update that it cannot be read.
 - JR East: a timetable page with an hour no train leaves in (an empty cell, as at a station the rapids pass through at midday) is read, no longer refused.
 
 ## 1.14.0 - 2026-12-24

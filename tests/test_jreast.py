@@ -198,6 +198,22 @@ def test_an_index_is_read() -> None:
     ]
 
 
+def test_an_index_of_a_closed_line_is_read_with_no_page() -> None:
+    # Minami-Shinjo on 2026-12-25: the Rikuu East Line is closed, every day of both directions is greyed out.
+    closed = '<td class="inactive">平日</td>\n<td class="inactive">土曜・休日</td>'
+    row = "<tr>\n<th>陸羽東線</th>\n<td>{}</td>\n" + closed + "\n</tr>"
+    text = index_html("1486", []).replace(
+        "<tbody>", "<tbody>" + row.format("新庄方面 (下り)") + row.format("鳴子温泉・古川方面 (上り)")
+    )
+    assert reader().parse_page(text) == (
+        "",
+        [["", "陸羽東線", "新庄方面 (下り)", ""], ["", "陸羽東線", "鳴子温泉・古川方面 (上り)", ""]],
+    )
+    # One open line next to it: the closed one is left out, as before.
+    text = index_html(SHINJUKU, [SAIKYO_DOWN]).replace("<tbody>", "<tbody>" + row.format("新庄方面 (下り)"))
+    assert reader().parse_page(text) == ("2027-01", [["01", "埼京線・川越線", "大宮・川越方面 (下り)", "01"]])
+
+
 @pytest.mark.parametrize(
     "text",
     [

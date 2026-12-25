@@ -147,14 +147,19 @@ def _clock(hour: int, minute: int) -> int:
 # ── The pages ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 def parse_index(text: str) -> tuple[str, list[list[Any]]] | None:
     """A station's index: the month of its timetable ("2027-01") and, for each line and direction, [number of the
-    direction, line, direction's text, days ("0", "1", or both) that have a page]."""
+    direction, line, direction's text, days ("0", "1", or both) that have a page]. A station whose every direction is
+    greyed out (`inactive`: a line closed for a while, such as the Rikuu East Line after a flood) has no month and a
+    row with no number and no day for each direction: it is read, and has no timetable page."""
     if 'class="result_02"' not in text:
         return None
     months: set[tuple[str, str]] = set()
     rows: list[list[Any]] = []
+    closed: list[list[Any]] = []
     for heading, towards, rest in _ROW.findall(text):
         links = _LINK.findall(rest)
         if not links:
+            if 'class="inactive"' in rest:
+                closed.append(["", _text(heading), _text(towards), ""])
             continue
         months |= {(link[0], link[1]) for link in links}
         numbers = {link[3] for link in links}
@@ -162,6 +167,8 @@ def parse_index(text: str) -> tuple[str, list[list[Any]]] | None:
             return None
         days = "".join(sorted({link[4] for link in links}))
         rows.append([numbers.pop(), _text(heading), _text(towards), days])
+    if not rows and closed:
+        return "", closed
     if not rows or len(months) != 1:
         return None
     year, month = months.pop()
