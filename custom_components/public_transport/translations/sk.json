@@ -30,7 +30,7 @@
       },
       "world_search": {
         "title": "Nájdite svoju sieť",
-        "description": "Zadajte mesto, kód krajiny alebo názov siete. Zobrazujú sa siete z Mobility Database (mobilitydatabase.org), ktorých cestovný poriadok sa sťahuje bez kľúča; údaje v reálnom čase sú zahrnuté, ak ich databáza uvádza.",
+        "description": "Zadajte mesto, krajinu (názov alebo kód) alebo názov siete. Zobrazujú sa siete z Mobility Database (mobilitydatabase.org), ktorých cestovný poriadok sa sťahuje bez kľúča; údaje v reálnom čase sú zahrnuté, ak ich databáza uvádza.",
         "data": {
           "query": "Mesto alebo sieť"
         }

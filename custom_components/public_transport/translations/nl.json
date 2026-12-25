@@ -30,7 +30,7 @@
       },
       "world_search": {
         "title": "Je net zoeken",
-        "description": "Typ een stad, een landcode of de naam van een netwerk. De netwerken van de Mobility Database (mobilitydatabase.org) waarvan de dienstregeling zonder sleutel te downloaden is, worden getoond; hun realtime gegevens zijn inbegrepen als de database ze vermeldt.",
+        "description": "Typ een stad, een land (naam of code) of de naam van een netwerk. De netwerken van de Mobility Database (mobilitydatabase.org) waarvan de dienstregeling zonder sleutel te downloaden is, worden getoond; hun realtime gegevens zijn inbegrepen als de database ze vermeldt.",
         "data": {
           "query": "Stad of net"
         }

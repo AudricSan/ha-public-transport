@@ -30,7 +30,7 @@
       },
       "world_search": {
         "title": "Pronađite svoju mrežu",
-        "description": "Unesite grad, kod države ili naziv mreže. Prikazane su mreže iz Mobility Database (mobilitydatabase.org) čiji se vozni red preuzima bez ključa; podaci u realnom vremenu su uključeni kada ih baza navodi.",
+        "description": "Unesite grad, državu (naziv ili kod) ili naziv mreže. Prikazane su mreže iz Mobility Database (mobilitydatabase.org) čiji se vozni red preuzima bez ključa; podaci u realnom vremenu su uključeni kada ih baza navodi.",
         "data": {
           "query": "Grad ili mreža"
         }

@@ -30,7 +30,7 @@
       },
       "world_search": {
         "title": "Znajdź swoją sieć",
-        "description": "Wpisz miasto, kod kraju lub nazwę sieci. Wyświetlane są sieci z Mobility Database (mobilitydatabase.org), których rozkład jazdy pobiera się bez klucza; dane czasu rzeczywistego są dołączane, gdy baza je podaje.",
+        "description": "Wpisz miasto, kraj (nazwę lub kod) lub nazwę sieci. Wyświetlane są sieci z Mobility Database (mobilitydatabase.org), których rozkład jazdy pobiera się bez klucza; dane czasu rzeczywistego są dołączane, gdy baza je podaje.",
         "data": {
           "query": "Miasto lub sieć"
         }

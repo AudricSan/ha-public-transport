@@ -30,7 +30,7 @@
       },
       "world_search": {
         "title": "Trova la tua rete",
-        "description": "Digita una città, un codice paese o il nome di una rete. Sono elencate le reti della Mobility Database (mobilitydatabase.org) i cui orari si scaricano senza chiave; il tempo reale è incluso quando il database lo elenca.",
+        "description": "Digita una città, un paese (nome o codice) o il nome di una rete. Sono elencate le reti della Mobility Database (mobilitydatabase.org) i cui orari si scaricano senza chiave; il tempo reale è incluso quando il database lo elenca.",
         "data": {
           "query": "Città o rete"
         }

@@ -22,6 +22,7 @@ from custom_components.public_transport.providers import (
     search_networks,
 )
 from custom_components.public_transport.providers import gtfs as gtfs_module
+from custom_components.public_transport.providers.countries import COUNTRIES, country_keywords, country_name
 from custom_components.public_transport.providers.world import (
     CATALOG_URL,
     WorldGtfsProvider,
@@ -129,7 +130,11 @@ def test_catalogue_real_time_by_static_reference() -> None:
     assert (sncb.key_name, sncb.key_in, sncb.key_urls) == ("bmc-partner-key", "header", (SNCB_RT, SNCB_ALERTS))
     assert sncb.bikes_urls == ()
     assert sncb.name == "Société nationale des chemins de fer belges (NMBS-SNCB) (Belgian Mobility Company)"
-    assert sncb.area == "City of Brussels, Brussels-Capital, BE"
+    assert sncb.area == "City of Brussels, Brussels-Capital, Belgium"
+    # The names of the country are searched, not saved.
+    assert "belgique" in sncb.keywords.casefold()
+    assert "keywords" not in sncb.as_dict()
+    assert GtfsNetwork.from_dict(sncb.as_dict()) == sncb
     # A timetable with no real time is kept as it is.
     alone = networks["mdb-1859"]
     assert (alone.realtime_urls, alone.alerts_urls, alone.key_name, alone.key_urls) == ((), (), "", ())
@@ -182,7 +187,17 @@ def test_catalogue_status_bom_and_names() -> None:
     assert set(networks) == {"mdb-1", "mdb-2", "mdb-3"}
     assert networks["mdb-2"].name == "Only a name"
     assert networks["mdb-1"].area == ""
+    assert networks["mdb-1"].keywords == ""
     assert networks["mdb-3"].name.endswith("…") and len(networks["mdb-3"].name) <= 90
+
+
+def test_country_names() -> None:
+    assert country_name("JP") == "Japan" and country_name("jp") == "Japan"
+    # A code the table does not know yet is shown as it is.
+    assert country_name("QQ") == "QQ" and country_keywords("QQ") == "QQ"
+    assert all(len(code) == 2 and code.isupper() and names for code, names in COUNTRIES.items())
+    # Every code of the catalogue has a name (the country of a network is never shown as a bare code).
+    assert {"BE", "DE", "FR", "GB", "JP", "US", "XK"} <= set(COUNTRIES)
 
 
 def test_catalogue_without_rows_or_columns() -> None:
@@ -194,6 +209,12 @@ def test_catalogue_without_rows_or_columns() -> None:
 def test_search_by_country_code_name_and_id() -> None:
     networks = networks_from_csv(to_csv(sample_rows()))
     assert {n.id for n in search_networks(networks, "BE")} >= {"mdb-3677", "mdb-1859"}
+    # The country by its English, French or local name, case and accents ignored.
+    for country in ("Belgium", "belgique", "België", "BELGIEN"):
+        assert {n.id for n in search_networks(networks, country)} == {"mdb-3677", "mdb-1859"}, country
+    assert {n.id for n in search_networks(networks, "france")} == {"mdb-10", "mdb-11"}
+    assert [n.id for n in search_networks(networks, "unofficial belgique")] == ["mdb-1859"]
+    assert search_networks(networks, "Allemagne") == []
     assert {n.id for n in search_networks(networks, "sncb")} == {"mdb-3677", "mdb-1859"}
     assert [n.id for n in search_networks(networks, "unofficial brussels")] == ["mdb-1859"]
     assert [n.id for n in search_networks(networks, "mdb-3677")] == ["mdb-3677"]

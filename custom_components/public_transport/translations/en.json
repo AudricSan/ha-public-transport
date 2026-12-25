@@ -30,7 +30,7 @@
       },
       "world_search": {
         "title": "Find your network",
-        "description": "Type a city, a country code or a network name. The networks of the Mobility Database (mobilitydatabase.org) whose timetable downloads with no key are listed; their real time is included when the database lists it.",
+        "description": "Type a city, a country (name or code) or a network name. The networks of the Mobility Database (mobilitydatabase.org) whose timetable downloads with no key are listed; their real time is included when the database lists it.",
         "data": {
           "query": "City or network"
         }

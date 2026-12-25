@@ -20,6 +20,7 @@ from typing import Any, ClassVar
 import aiohttp
 
 from .base import ProviderError, fold
+from .countries import country_keywords, country_name
 from .gtfs import GtfsNetwork, GtfsProvider
 
 CATALOG_URL = "https://files.mobilitydatabase.org/feeds_v2.csv"
@@ -96,11 +97,14 @@ def _network(
     left = set(keyed) - kept
     tips, alerts = tuple(u for u in tips if u not in left), tuple(u for u in alerts if u not in left)
     area = [(row.get(c) or "").strip() for c in ("location.municipality", "location.subdivision_name")]
-    area.append((row.get("location.country_code") or "").strip())
+    country = (row.get("location.country_code") or "").strip()
+    # The country is shown by its English name, and found by any of its names or its code.
+    area.append(country_name(country) if country else "")
     return GtfsNetwork(
         id=row["id"],
         name=_name((row.get("provider") or "").strip(), (row.get("name") or "").strip()) or row["id"],
         area=", ".join(dict.fromkeys(a for a in area if a)),
+        keywords=country_keywords(country) if country else "",
         gtfs_url=row["urls.direct_download"].strip(),
         realtime_urls=tips,
         alerts_urls=alerts,

@@ -30,7 +30,7 @@
       },
       "world_search": {
         "title": "Găsiți rețeaua",
-        "description": "Introduceți un oraș, un cod de țară sau numele unei rețele. Sunt afișate rețelele din Mobility Database (mobilitydatabase.org) ale căror orare se descarcă fără cheie; timpul real este inclus când baza de date îl listează.",
+        "description": "Introduceți un oraș, o țară (nume sau cod) sau numele unei rețele. Sunt afișate rețelele din Mobility Database (mobilitydatabase.org) ale căror orare se descarcă fără cheie; timpul real este inclus când baza de date îl listează.",
         "data": {
           "query": "Oraș sau rețea"
         }

@@ -30,7 +30,7 @@
       },
       "world_search": {
         "title": "Find dit net",
-        "description": "Skriv en by, en landekode eller et netværksnavn. Netværk fra Mobility Database (mobilitydatabase.org), hvis køreplan kan hentes uden nøgle, vises; deres realtidsdata er med, når databasen angiver dem.",
+        "description": "Skriv en by, et land (navn eller kode) eller et netværksnavn. Netværk fra Mobility Database (mobilitydatabase.org), hvis køreplan kan hentes uden nøgle, vises; deres realtidsdata er med, når databasen angiver dem.",
         "data": {
           "query": "By eller net"
         }

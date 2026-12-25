@@ -30,7 +30,7 @@
       },
       "world_search": {
         "title": "Hitta ditt nät",
-        "description": "Skriv en stad, en landskod eller ett nätverksnamn. Nätverk i Mobility Database (mobilitydatabase.org) vars tidtabell kan hämtas utan nyckel visas; deras realtidsdata ingår när databasen anger dem.",
+        "description": "Skriv en stad, ett land (namn eller kod) eller ett nätverksnamn. Nätverk i Mobility Database (mobilitydatabase.org) vars tidtabell kan hämtas utan nyckel visas; deras realtidsdata ingår när databasen anger dem.",
         "data": {
           "query": "Stad eller nät"
         }

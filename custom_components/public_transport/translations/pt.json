@@ -30,7 +30,7 @@
       },
       "world_search": {
         "title": "Encontrar a sua rede",
-        "description": "Escreva uma cidade, um código de país ou o nome de uma rede. São listadas as redes da Mobility Database (mobilitydatabase.org) cujos horários se descarregam sem chave; o tempo real é incluído quando a base o lista.",
+        "description": "Escreva uma cidade, um país (nome ou código) ou o nome de uma rede. São listadas as redes da Mobility Database (mobilitydatabase.org) cujos horários se descarregam sem chave; o tempo real é incluído quando a base o lista.",
         "data": {
           "query": "Cidade ou rede"
         }

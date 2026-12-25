@@ -30,7 +30,7 @@
       },
       "world_search": {
         "title": "Najděte svou síť",
-        "description": "Zadejte město, kód země nebo název sítě. Zobrazují se sítě z Mobility Database (mobilitydatabase.org), jejichž jízdní řád se stahuje bez klíče; data v reálném čase jsou zahrnuta, pokud je databáze uvádí.",
+        "description": "Zadejte město, zemi (název nebo kód) nebo název sítě. Zobrazují se sítě z Mobility Database (mobilitydatabase.org), jejichž jízdní řád se stahuje bez klíče; data v reálném čase jsou zahrnuta, pokud je databáze uvádí.",
         "data": {
           "query": "Město nebo síť"
         }

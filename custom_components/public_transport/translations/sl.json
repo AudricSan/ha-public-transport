@@ -30,7 +30,7 @@
       },
       "world_search": {
         "title": "Poiščite svoje omrežje",
-        "description": "Vnesite mesto, kodo države ali ime omrežja. Prikazana so omrežja iz Mobility Database (mobilitydatabase.org), katerih vozni red se prenese brez ključa; podatki v realnem času so vključeni, če jih zbirka navaja.",
+        "description": "Vnesite mesto, državo (ime ali kodo) ali ime omrežja. Prikazana so omrežja iz Mobility Database (mobilitydatabase.org), katerih vozni red se prenese brez ključa; podatki v realnem času so vključeni, če jih zbirka navaja.",
         "data": {
           "query": "Mesto ali omrežje"
         }

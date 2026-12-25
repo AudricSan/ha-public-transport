@@ -30,7 +30,7 @@
       },
       "world_search": {
         "title": "Netz suchen",
-        "description": "Geben Sie eine Stadt, einen Ländercode oder einen Netznamen ein. Angezeigt werden die Netze der Mobility Database (mobilitydatabase.org), deren Fahrplan ohne Schlüssel heruntergeladen werden kann; ihre Echtzeitdaten sind enthalten, wenn die Datenbank sie aufführt.",
+        "description": "Geben Sie eine Stadt, ein Land (Name oder Code) oder einen Netznamen ein. Angezeigt werden die Netze der Mobility Database (mobilitydatabase.org), deren Fahrplan ohne Schlüssel heruntergeladen werden kann; ihre Echtzeitdaten sind enthalten, wenn die Datenbank sie aufführt.",
         "data": {
           "query": "Stadt oder Netz"
         }

@@ -30,7 +30,7 @@
       },
       "world_search": {
         "title": "Trouver votre réseau",
-        "description": "Tapez une ville, un code de pays ou un nom de réseau. Les réseaux de la Mobility Database (mobilitydatabase.org) dont les horaires se téléchargent sans clé sont proposés ; leur temps réel est inclus quand la base le référence.",
+        "description": "Tapez une ville, un pays (nom ou code) ou un nom de réseau. Les réseaux de la Mobility Database (mobilitydatabase.org) dont les horaires se téléchargent sans clé sont proposés ; leur temps réel est inclus quand la base le référence.",
         "data": {
           "query": "Ville ou réseau"
         }

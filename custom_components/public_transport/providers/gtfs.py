@@ -436,6 +436,8 @@ class GtfsNetwork:
     key_name: str = ""
     key_in: str = ""
     key_urls: tuple[str, ...] = ()
+    # More words a search finds the network by (the names of its country), only while it is looked for: not saved.
+    keywords: str = field(default="", compare=False)
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -546,9 +548,9 @@ def _has(resource: dict[str, Any], feature: str) -> bool:
 
 
 def search_networks(networks: Iterable[GtfsNetwork], query: str) -> list[GtfsNetwork]:
-    """Networks whose name, area or id contain every word of the query (case and accents ignored)."""
+    """Networks whose name, area, id or keywords contain every word of the query (case and accents ignored)."""
     words = fold(query).split()
-    return [n for n in networks if all(w in fold(f"{n.name} {n.area} {n.id}") for w in words)]
+    return [n for n in networks if all(w in fold(f"{n.name} {n.area} {n.id} {n.keywords}") for w in words)]
 
 
 async def fetch_catalog(session: aiohttp.ClientSession) -> list[GtfsNetwork]:

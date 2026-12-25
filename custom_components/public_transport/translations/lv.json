@@ -30,7 +30,7 @@
       },
       "world_search": {
         "title": "Atrodiet savu tīklu",
-        "description": "Ievadiet pilsētu, valsts kodu vai tīkla nosaukumu. Tiek rādīti Mobility Database (mobilitydatabase.org) tīkli, kuru kustības grafiku var lejupielādēt bez atslēgas; reāllaika dati ir iekļauti, ja datubāze tos norāda.",
+        "description": "Ievadiet pilsētu, valsti (nosaukumu vai kodu) vai tīkla nosaukumu. Tiek rādīti Mobility Database (mobilitydatabase.org) tīkli, kuru kustības grafiku var lejupielādēt bez atslēgas; reāllaika dati ir iekļauti, ja datubāze tos norāda.",
         "data": {
           "query": "Pilsēta vai tīkls"
         }

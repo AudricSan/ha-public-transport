@@ -30,7 +30,7 @@
       },
       "world_search": {
         "title": "Hálózat keresése",
-        "description": "Írjon be egy várost, országkódot vagy hálózatnevet. A Mobility Database (mobilitydatabase.org) azon hálózatai jelennek meg, amelyek menetrendje kulcs nélkül letölthető; a valós idejű adatok is szerepelnek, ha az adatbázis felsorolja őket.",
+        "description": "Írjon be egy várost, országot (nevet vagy kódot) vagy hálózatnevet. A Mobility Database (mobilitydatabase.org) azon hálózatai jelennek meg, amelyek menetrendje kulcs nélkül letölthető; a valós idejű adatok is szerepelnek, ha az adatbázis felsorolja őket.",
         "data": {
           "query": "Város vagy hálózat"
         }
