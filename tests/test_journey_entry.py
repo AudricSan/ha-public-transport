@@ -23,7 +23,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 from custom_components.public_transport import journeys
 from custom_components.public_transport.const import DOMAIN
 from custom_components.public_transport.diagnostics import async_get_config_entry_diagnostics
-from custom_components.public_transport.providers import PROVIDERS, GtfsProvider, ProviderError
+from custom_components.public_transport.providers import PRIVATE, PROVIDERS, GtfsProvider, ProviderError
 from custom_components.public_transport.providers import gtfs as gtfs_module
 from custom_components.public_transport.providers.gtfs_jp import NETWORKS as GTFS_JP_NETWORKS
 from custom_components.public_transport.providers.odpt import CREDIT, NETWORKS, TOEI_CREDIT
@@ -111,7 +111,7 @@ async def _companies(hass, *, key: str | None = KEY):
     assert (result["type"], result["step_id"], result["menu_options"]) == (
         FlowResultType.MENU,
         "scope",
-        ["station", "journey"],
+        ["station", "journey", "network_entry"],
     )
     return await _step(hass, result, {"next_step_id": "journey"})
 
@@ -127,7 +127,8 @@ async def _stations(hass, result, origin: str, destination: str):
 
 
 async def test_only_the_japanese_providers_allow_journeys() -> None:
-    assert [p.id for p in PROVIDERS.values() if p.journeys] == [
+    # A private provider, present on some installations only, is not counted.
+    assert [p.id for p in PROVIDERS.values() if p.journeys and p not in PRIVATE] == [
         "odpt",
         "gtfs-jp",
         "seibu",
@@ -145,7 +146,9 @@ async def test_flow_creates_a_journey_over_two_companies(hass, aioclient_mock) -
     assert result["step_id"] == "journey"
     options = result["data_schema"].schema["companies"].config["options"]
     # Every operator of the providers, with the mark of the ones that need a key (none of GTFS-JP does).
-    assert [o["value"] for o in options] == (
+    # (A private provider, present on some installations only, is not counted.)
+    private = {f"{p.id}:{n.id}" for p in PRIVATE for n in p.networks}
+    assert [o["value"] for o in options if o["value"] not in private] == (
         [f"odpt:{n.id}" for n in NETWORKS]
         + [f"gtfs-jp:{n.id}" for n in GTFS_JP_NETWORKS]
         + [

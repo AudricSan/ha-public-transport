@@ -92,12 +92,20 @@
         "description": "Suivez les départs à une gare, ou un trajet d'une gare à une autre avec ses changements, même entre compagnies.",
         "menu_options": {
           "station": "Départs à une gare",
-          "journey": "Un trajet entre deux gares"
+          "journey": "Un trajet entre deux gares",
+          "network_entry": "Réseau complet"
         }
       },
       "journey": {
         "title": "Compagnies du trajet",
         "description": "Choisissez les compagnies dont le trajet peut emprunter les trains, changements entre elles compris. Leurs horaires sont téléchargés une fois par jour et gardés dans Home Assistant. Les exploitants ODPT marqués (API key) demandent la clé ODPT gratuite saisie à la première étape ; les réseaux GTFS-JP n'en demandent pas. Les métros de Fukuoka et de Nagoya (Subway open data) fonctionnent sans clé : leurs horaires sont les données ouvertes des deux villes (CC BY). Seibu ne publie pas de données ouvertes : votre Home Assistant lit ses pages d'horaires sur le site officiel seibu.ekitan.com, une page à la fois, pour l'usage privé de votre foyer. Seuls les horaires prévus sont affichés, sans retards. Cette intégration n'a aucun lien avec Seibu. Il en va de même pour JR East (timetables.jreast.co.jp), Osaka Metro (kensaku.osakametro.co.jp) et le métro de Kobe (kotsu.city.kobe.lg.jp) : horaires prévus seulement, lus page par page ; cette intégration n'a de lien avec aucun d'eux.",
+        "data": {
+          "companies": "Compagnies"
+        }
+      },
+      "network_entry": {
+        "title": "Compagnies du réseau",
+        "description": "Choisissez les compagnies dont suivre tout le réseau : toutes leurs lignes et leurs gares, pour la carte des trains. Leurs horaires sont téléchargés une fois par jour et gardés dans Home Assistant. Les exploitants ODPT marqués (API key) demandent la clé ODPT gratuite saisie à la première étape ; les réseaux GTFS-JP n'en demandent pas. Les compagnies lues depuis leurs pages d'horaires (Seibu, JR East, Osaka Metro, le métro de Kobe) lisent tout leur réseau en arrière-plan, une page toutes les 2 secondes : cela peut prendre des heures.",
         "data": {
           "companies": "Compagnies"
         }
@@ -154,7 +162,8 @@
       "cannot_connect": "Les données du réseau sont injoignables. Réessayez plus tard.",
       "no_station": "Le réseau ne publie aucune station de vélos ni parc relais.",
       "mobility_configured": "Les stations de ce réseau sont déjà suivies : ajoutez-en ou retirez-en dans les options de cette entrée.",
-      "journey_configured": "Ce trajet est déjà suivi avec ces compagnies. Le retour est un trajet à part."
+      "journey_configured": "Ce trajet est déjà suivi avec ces compagnies. Le retour est un trajet à part.",
+      "network_configured": "Le réseau complet de ces compagnies est déjà suivi."
     }
   },
   "options": {
@@ -167,14 +176,16 @@
           "max_departures": "Départs conservés",
           "api_key": "Clé d'API (facultative)",
           "mobility": "Stations vélo et parcs relais",
-          "alert_sources": "Sources d'alertes"
+          "alert_sources": "Sources d'alertes",
+          "whole_network": "Lire tout le réseau"
         },
         "data_description": {
           "scan_interval": "Tous les arrêts du réseau sont mis à jour en une seule requête, à l'intervalle le plus court de ses arrêts.",
           "max_departures": "Nombre de prochains départs dans les attributs du capteur de l'arrêt, affichés par la carte.",
           "api_key": "Laissez vide pour utiliser l'API open data sans clé (vider le champ retire la clé).",
           "mobility": "Suivis avec l’arrêt : vélos et places libres, places de parking libres. Les plus proches d’abord ; chacun a un capteur et s’affiche sur la carte.",
-          "alert_sources": "D'où viennent les alertes de cet arrêt. Le réseau : les alertes du réseau lui-même (par défaut). Ne rien cocher supprime les alertes. Chaque autre source demande ensuite ses propres réglages."
+          "alert_sources": "D'où viennent les alertes de cet arrêt. Le réseau : les alertes du réseau lui-même (par défaut). Ne rien cocher supprime les alertes. Chaque autre source demande ensuite ses propres réglages.",
+          "whole_network": "Lit toutes les gares du réseau, pas seulement celles suivies : une page toutes les 2 secondes, en arrière-plan. Pour un grand réseau comme JR East, cela peut prendre des heures. Uniquement pour les compagnies lues à partir de leurs pages d'horaires."
         },
         "sections": {
           "pause": {
@@ -226,6 +237,30 @@
           "max_departures": "Nombre de prochains trajets dans les attributs du capteur.",
           "api_key": "Laissez vide pour utiliser l'API open data sans clé (vider le champ retire la clé).",
           "alert_sources": "D'où viennent les alertes de ce trajet. Le réseau : les alertes des réseaux qu'il emprunte (par défaut). Ne rien cocher supprime les alertes. Chaque autre source demande ensuite ses propres réglages."
+        },
+        "sections": {
+          "pause": {
+            "name": "Pause des mises à jour (facultatif)",
+            "data": {
+              "days": "Jours entiers",
+              "start": "Début de la pause quotidienne",
+              "end": "Fin de la pause quotidienne",
+              "first": "Du (inclus)",
+              "last": "Au (inclus)"
+            }
+          }
+        }
+      },
+      "network_entry": {
+        "title": "Options du réseau",
+        "data": {
+          "scan_interval": "Intervalle de mise à jour",
+          "api_key": "Clé d'API (facultative)",
+          "whole_network": "Lire tout le réseau"
+        },
+        "data_description": {
+          "api_key": "Laissez vide pour utiliser l'API open data sans clé (vider le champ retire la clé).",
+          "whole_network": "Lit toutes les gares du réseau, pas seulement celles suivies : une page toutes les 2 secondes, en arrière-plan. Pour un grand réseau comme JR East, cela peut prendre des heures. Uniquement pour les compagnies lues à partir de leurs pages d'horaires."
         },
         "sections": {
           "pause": {
@@ -334,6 +369,9 @@
       },
       "journey_arrival": {
         "name": "Arrivée"
+      },
+      "network": {
+        "name": "Gares"
       }
     },
     "binary_sensor": {

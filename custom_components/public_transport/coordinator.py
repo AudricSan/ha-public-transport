@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from dataclasses import replace
+import time
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from functools import partial
 from typing import Any
@@ -34,8 +35,22 @@ from .providers.gtfs_rt import TripUpdate
 from .providers.station_pages import StationPagesProvider
 
 _LOGGER = logging.getLogger(__name__)
+# Seconds between two counts of the pages of a network read.
+PROGRESS_EVERY = 60
 
-type PublicTransportConfigEntry = ConfigEntry[NetworkCoordinator | JourneyCoordinator]
+type PublicTransportConfigEntry = ConfigEntry[NetworkCoordinator | JourneyCoordinator | NetworkGroup]
+
+
+@dataclass(slots=True)
+class NetworkGroup:
+    """What an entry of a whole network holds (`entry.runtime_data`): the shared coordinator of each of its companies,
+    in the order of the companies."""
+
+    coordinators: list[NetworkCoordinator]
+
+    @property
+    def providers(self) -> list[Provider]:
+        return [coordinator.provider for coordinator in self.coordinators]
 
 
 def paused(rules: dict[str, Any], now: datetime) -> bool:
@@ -88,6 +103,22 @@ class NetworkCoordinator(DataUpdateCoordinator[dict[str, list[Departure]]]):
         # One update at a time: the first fetch of new stops, the polling and the refresh action share the network.
         self._lock = asyncio.Lock()
         self._fill: asyncio.Task[None] | None = None
+        # The entries that asked for the whole network to be read (a company that publishes timetable pages).
+        self._whole_network: set[str] = set()
+        # The entries of a whole network (all the lines and stations of the company, no stop of their own).
+        self._networks: set[str] = set()
+        # The pages read and the pages known of the network, with the time it was told (a count costs a pass over the
+        # pages: at most once a minute).
+        self._progress: tuple[float, tuple[int, int]] | None = None
+
+    def set_whole_network(self, entry_id: str, whole: bool) -> None:
+        """An entry's option: the provider reads the company's whole network while any entry of it asks for it."""
+        if whole:
+            self._whole_network.add(entry_id)
+        else:
+            self._whole_network.discard(entry_id)
+        if isinstance(self.provider, StationPagesProvider):
+            self.provider.whole_network = bool(self._whole_network)
 
     def add_stop(self, entry_id: str, stop: Stop, interval: int, mobility: list[str] | None = None) -> None:
         self.stops[entry_id] = stop
@@ -104,18 +135,27 @@ class NetworkCoordinator(DataUpdateCoordinator[dict[str, list[Departure]]]):
         self._mobility_wanted[entry_id] = list(mobility)
         self._apply_interval()
 
+    def add_network(self, entry_id: str, interval: int) -> None:
+        """An entry of the company's whole network: its timetable is kept loaded (and, for a company read page by page,
+        read on), with no stop to follow."""
+        self._intervals[entry_id] = interval
+        self._networks.add(entry_id)
+        self._apply_interval()
+
     def remove_stop(self, entry_id: str) -> bool:
-        """Forget an entry's stop (or stations); True when no entry is left (the coordinator can go)."""
+        """Forget an entry's stop (or stations, or whole network); True when no entry is left (the coordinator goes)."""
         self.stops.pop(entry_id, None)
+        self._networks.discard(entry_id)
         self._pauses.pop(entry_id, None)
         self._intervals.pop(entry_id, None)
         self._mobility_wanted.pop(entry_id, None)
+        self.set_whole_network(entry_id, False)
         self._apply_interval()
         return not self._intervals
 
     @property
     def entries(self) -> set[str]:
-        """The entries that joined the network: its stops and its entries of stations alone."""
+        """The entries that joined the network: its stops, its entries of stations alone and of the whole network."""
         return set(self._intervals)
 
     def missing_stops(self) -> bool:
@@ -124,6 +164,9 @@ class NetworkCoordinator(DataUpdateCoordinator[dict[str, list[Departure]]]):
         if not active:
             return False
         if self.data is None or any(stop.key not in self.data for key, stop in self.stops.items() if key in active):
+            return True
+        # An entry of the whole network has no stop: its first fetch is the timetable.
+        if active.intersection(self._networks) and getattr(self.provider, "_static", None) is None:
             return True
         # Stations followed since the last update (an entry of stations alone joining the network): fetched now too.
         return (
@@ -178,8 +221,13 @@ class NetworkCoordinator(DataUpdateCoordinator[dict[str, list[Departure]]]):
         stops = list({stop.key: stop for key, stop in self.stops.items() if key in active}.values())
         kept = {stop.key: (self.data or {}).get(stop.key, []) for key, stop in self.stops.items() if key not in active}
         self.provider.follow(stops)
+        whole = bool(active.intersection(self._networks))
         try:
-            await self._async_refresh_static(bool(stops), bool(active.intersection(self._mobility_wanted)))
+            await self._async_refresh_static(bool(stops), bool(active.intersection(self._mobility_wanted)), whole)
+            if whole and isinstance(self.provider, GtfsProvider):
+                # Cheap once loaded; for a company read page by page, each call reads on (with no stop, nothing else
+                # would ever ask for the timetable again).
+                await self.provider.timetable()
             # An entry of stations alone asks for no departures.
             departures = await self.provider.departures(stops) if stops else {}
         except ProviderError as err:
@@ -192,10 +240,11 @@ class NetworkCoordinator(DataUpdateCoordinator[dict[str, list[Departure]]]):
         self.last_error = None
         return self._fresh(kept | departures)
 
-    async def _async_refresh_static(self, stops: bool, mobility: bool) -> None:
-        """Line colors once a day and alerts every few minutes (only with a stop); a failure keeps the previous ones."""
+    async def _async_refresh_static(self, stops: bool, mobility: bool, whole: bool = False) -> None:
+        """Line colors once a day (with a stop, or a whole network) and alerts every few minutes (only with a stop); a
+        failure keeps the previous ones."""
         now = dt_util.utcnow()
-        if not stops:
+        if not stops and not whole:
             pass
         elif not self.lines or self._lines_updated is None or now - self._lines_updated >= LINES_REFRESH:
             try:
@@ -224,6 +273,23 @@ class NetworkCoordinator(DataUpdateCoordinator[dict[str, list[Departure]]]):
                 if not stops:
                     raise
                 _LOGGER.warning("%s stations not updated, keeping the last ones: %s", self.provider.network_name, err)
+
+    def stations(self) -> int | None:
+        """The number of stations of the timetable in memory (None until it is loaded)."""
+        static = getattr(self.provider, "_static", None)
+        return None if static is None else len(static.stops)
+
+    def pages_progress(self) -> tuple[int, int] | None:
+        """For a company read page by page: the pages of its network read, and the pages of it known (None for any
+        other company). Counted at most once a minute."""
+        provider = self.provider
+        if not isinstance(provider, StationPagesProvider):
+            return None
+        if self._progress is None or time.monotonic() - self._progress[0] >= PROGRESS_EVERY:
+            usable = provider._store().usable(time.time())
+            pages = provider._network_pages(usable)
+            self._progress = (time.monotonic(), (len(pages & usable.keys()), len(pages)))
+        return self._progress[1]
 
     @staticmethod
     def _fresh(departures: dict[str, list[Departure]]) -> dict[str, list[Departure]]:

@@ -1,5 +1,5 @@
 """Diagnostics: the entry, the network coordinator state and the departures of the stop (the API key redacted); of a
-journey, its networks and the journeys found."""
+journey, its networks and the journeys found; of a whole network, each company's timetable and pages read."""
 
 from __future__ import annotations
 
@@ -9,11 +9,11 @@ from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.const import CONF_API_KEY
 from homeassistant.core import HomeAssistant
 
-from . import entry_api_key, entry_stop, is_journey_entry, is_mobility_entry
+from . import entry_api_key, entry_stop, is_journey_entry, is_mobility_entry, is_network_entry
 from .alerts.config import AlertConfig
 from .alerts.hub import get_hub
 from .const import CONF_MOBILITY, SECRET_KEYS
-from .coordinator import JourneyCoordinator, PublicTransportConfigEntry
+from .coordinator import JourneyCoordinator, NetworkGroup, PublicTransportConfigEntry
 from .journeys import Journey
 from .providers import Departure
 
@@ -28,6 +28,8 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: PublicT
             "journey": _journey(entry, entry.runtime_data),
             "alert_sources": await _alert_sources(hass, entry),
         }
+    if is_network_entry(entry):
+        return {"entry": entry_data, "network_entry": _network_entry(entry, entry.runtime_data)}
     coordinator = entry.runtime_data
     stop = None if is_mobility_entry(entry) else entry_stop(entry)
     return {
@@ -61,6 +63,30 @@ async def _alert_sources(hass: HomeAssistant, entry: PublicTransportConfigEntry)
         "watch": dict(config.watch),
         "status": hub.status_for(entry.entry_id) if hub else {},
     }
+
+
+def _network_entry(entry: PublicTransportConfigEntry, group: NetworkGroup) -> dict[str, Any]:
+    """Each company of a whole network: its timetable in memory and, read page by page, the pages read."""
+    companies = []
+    for coordinator in group.coordinators:
+        static = getattr(coordinator.provider, "_static", None)
+        progress = coordinator.pages_progress()
+        companies.append(
+            {
+                "provider": coordinator.provider.id,
+                "network_key": coordinator.provider.key,
+                "stations": coordinator.stations(),
+                "lines": len(static.lines) if static is not None else None,
+                "whole_network": bool(getattr(coordinator.provider, "whole_network", False)),
+                "pages_read": progress[0] if progress else None,
+                "pages_total": progress[1] if progress else None,
+                "update_interval": str(coordinator.update_interval),
+                "last_update_success": coordinator.last_update_success,
+                "last_error": str(coordinator.last_error) if coordinator.last_error else None,
+                "sources": coordinator.provider.sources(),
+            }
+        )
+    return {"api_key_set": entry_api_key(entry) is not None, "companies": companies}
 
 
 def _journey(entry: PublicTransportConfigEntry, coordinator: JourneyCoordinator) -> dict[str, Any]:

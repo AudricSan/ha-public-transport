@@ -92,12 +92,20 @@
         "description": "Śledź odjazdy ze stacji albo podróż z jednej stacji na drugą z przesiadkami, także między przewoźnikami.",
         "menu_options": {
           "station": "Odjazdy ze stacji",
-          "journey": "Podróż między dwiema stacjami"
+          "journey": "Podróż między dwiema stacjami",
+          "network_entry": "Cała sieć"
         }
       },
       "journey": {
         "title": "Przewoźnicy podróży",
         "description": "Wybierz przewoźników, których pociągami może jechać podróż, wraz z przesiadkami między nimi. Ich rozkłady są pobierane raz dziennie i zapisywane w Home Assistant. Operatorzy ODPT oznaczeni (API key) wymagają bezpłatnego klucza ODPT wpisanego w pierwszym kroku; sieci GTFS-JP żadnego nie wymagają. Metro w Fukuoce i Nagoi (Subway open data) działa bez klucza: jego rozkłady jazdy to otwarte dane obu miast (CC BY). Seibu nie ma otwartych danych: Twój Home Assistant czyta strony z rozkładami jazdy z oficjalnej witryny seibu.ekitan.com, po jednej stronie naraz, do prywatnego użytku Twojego gospodarstwa domowego. Pokazywane są tylko godziny z rozkładu, bez opóźnień. Ta integracja nie jest powiązana z Seibu. To samo dotyczy JR East (timetables.jreast.co.jp), Osaka Metro (kensaku.osakametro.co.jp) i metra w Kobe (kotsu.city.kobe.lg.jp): tylko planowe godziny, czytane strona po stronie; ta integracja nie jest powiązana z żadną z nich.",
+        "data": {
+          "companies": "Przewoźnicy"
+        }
+      },
+      "network_entry": {
+        "title": "Przewoźnicy sieci",
+        "description": "Wybierz przewoźników, których całą sieć chcesz śledzić: wszystkie ich linie i stacje, na potrzeby mapy pociągów. Ich rozkłady są pobierane raz dziennie i przechowywane w Home Assistant. Operatorzy ODPT oznaczeni (API key) wymagają bezpłatnego klucza ODPT podanego w pierwszym kroku; sieci GTFS-JP nie wymagają żadnego. Przewoźnicy odczytywani ze stron z rozkładami (Seibu, JR East, Osaka Metro, metro w Kobe) odczytują całą swoją sieć w tle, jedna strona co 2 sekundy: może to potrwać godziny.",
         "data": {
           "companies": "Przewoźnicy"
         }
@@ -154,7 +162,8 @@
       "cannot_connect": "Dane sieci są niedostępne. Spróbuj ponownie później.",
       "no_station": "Sieć nie publikuje żadnej stacji rowerowej ani parkingu P+R.",
       "mobility_configured": "Stacje tej sieci są już śledzone: dodaj je lub usuń w opcjach tego wpisu.",
-      "journey_configured": "Ta podróż jest już śledzona z tymi przewoźnikami. Powrót to osobna podróż."
+      "journey_configured": "Ta podróż jest już śledzona z tymi przewoźnikami. Powrót to osobna podróż.",
+      "network_configured": "Cała sieć tych przewoźników jest już śledzona."
     }
   },
   "options": {
@@ -167,14 +176,16 @@
           "max_departures": "Zachowane odjazdy",
           "api_key": "Klucz API (opcjonalny)",
           "mobility": "Stacje rowerowe i parkingi P+R",
-          "alert_sources": "Źródła alertów"
+          "alert_sources": "Źródła alertów",
+          "whole_network": "Czytaj całą sieć"
         },
         "data_description": {
           "scan_interval": "Wszystkie przystanki sieci są aktualizowane jednym zapytaniem, w najkrótszym interwale jej przystanków.",
           "max_departures": "Liczba najbliższych odjazdów w atrybutach czujnika przystanku, wyświetlanych przez kartę.",
           "api_key": "Pozostaw puste, aby używać API otwartych danych bez klucza (wyczyszczenie pola usuwa klucz).",
           "mobility": "Śledzone z przystankiem: rowery i wolne stojaki, wolne miejsca. Najbliższe najpierw; każde ma czujnik i pojawia się na karcie.",
-          "alert_sources": "Skąd pochodzą alerty tego przystanku. Sieć: alerty samej sieci (domyślnie). Brak wyboru oznacza brak alertów. Każde inne źródło prosi potem o własne ustawienia."
+          "alert_sources": "Skąd pochodzą alerty tego przystanku. Sieć: alerty samej sieci (domyślnie). Brak wyboru oznacza brak alertów. Każde inne źródło prosi potem o własne ustawienia.",
+          "whole_network": "Czyta wszystkie stacje sieci, nie tylko śledzone: jedna strona co 2 sekundy, w tle. W dużej sieci, takiej jak JR East, może to potrwać godziny. Tylko dla przewoźników czytanych z ich stron z rozkładami jazdy."
         },
         "sections": {
           "pause": {
@@ -226,6 +237,30 @@
           "max_departures": "Liczba najbliższych podróży w atrybutach czujnika.",
           "api_key": "Pozostaw puste, aby używać API otwartych danych bez klucza (wyczyszczenie pola usuwa klucz).",
           "alert_sources": "Skąd pochodzą alerty tej podróży. Sieć: alerty sieci, którymi jedzie (domyślnie). Brak wyboru oznacza brak alertów. Każde inne źródło prosi potem o własne ustawienia."
+        },
+        "sections": {
+          "pause": {
+            "name": "Wstrzymaj aktualizacje (opcjonalnie)",
+            "data": {
+              "days": "Całe dni",
+              "start": "Początek codziennej przerwy",
+              "end": "Koniec codziennej przerwy",
+              "first": "Od (włącznie)",
+              "last": "Do (włącznie)"
+            }
+          }
+        }
+      },
+      "network_entry": {
+        "title": "Opcje sieci",
+        "data": {
+          "scan_interval": "Interwał aktualizacji",
+          "api_key": "Klucz API (opcjonalny)",
+          "whole_network": "Czytaj całą sieć"
+        },
+        "data_description": {
+          "api_key": "Pozostaw puste, aby używać API otwartych danych bez klucza (wyczyszczenie pola usuwa klucz).",
+          "whole_network": "Czyta wszystkie stacje sieci, nie tylko śledzone: jedna strona co 2 sekundy, w tle. W dużej sieci, takiej jak JR East, może to potrwać godziny. Tylko dla przewoźników czytanych z ich stron z rozkładami jazdy."
         },
         "sections": {
           "pause": {
@@ -334,6 +369,9 @@
       },
       "journey_arrival": {
         "name": "Przyjazd"
+      },
+      "network": {
+        "name": "Stacje"
       }
     },
     "binary_sensor": {

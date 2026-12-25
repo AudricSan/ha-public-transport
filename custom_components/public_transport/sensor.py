@@ -1,5 +1,5 @@
 """Sensors: next departure at the stop (all followed lines) and next departure of each followed line; of a journey,
-its next departure and its arrival."""
+its next departure and its arrival; of a whole network, the stations of each company."""
 
 from __future__ import annotations
 
@@ -10,10 +10,10 @@ from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, Sen
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from . import entry_stop, is_journey_entry, is_mobility_entry
+from . import entry_stop, is_journey_entry, is_mobility_entry, is_network_entry
 from .const import CONF_MAX_DEPARTURES, CONF_MOBILITY, CONF_MOBILITY_NAMES, DEFAULT_MAX_DEPARTURES
-from .coordinator import PublicTransportConfigEntry
-from .entity import JourneyEntity, PublicTransportEntity
+from .coordinator import NetworkCoordinator, PublicTransportConfigEntry
+from .entity import JourneyEntity, NetworkEntity, PublicTransportEntity
 from .providers import Stop
 
 
@@ -22,6 +22,10 @@ async def async_setup_entry(
 ) -> None:
     if is_journey_entry(entry):
         async_add_entities([JourneySensor(entry), JourneyArrivalSensor(entry)])
+        return
+    if is_network_entry(entry):
+        # A whole network: one sensor for each company, which the map card's entity picker offers.
+        async_add_entities([NetworkSensor(entry, coordinator) for coordinator in entry.runtime_data.coordinators])
         return
     if is_mobility_entry(entry):
         # Stations alone: one sensor each, on the entry's own device.
@@ -157,6 +161,44 @@ class MobilitySensor(PublicTransportEntity, SensorEntity):
         data["network"] = self.coordinator.provider.network_name
         data["logo"] = self.coordinator.logo
         return data
+
+
+class NetworkSensor(NetworkEntity, SensorEntity):
+    """The stations of a company's timetable in memory: the entity the network map card is pointed at (its entry).
+
+    Its state is the count (unavailable until the timetable is loaded); the lines and, for a company read page by page,
+    the pages of its network read so far are attributes."""
+
+    # Counts that change as the pages are read: kept out of the recorder.
+    _unrecorded_attributes = frozenset({"lines", "pages_read", "pages_total"})
+
+    def __init__(self, entry: PublicTransportConfigEntry, coordinator: NetworkCoordinator) -> None:
+        super().__init__(entry, coordinator, "network")
+
+    @property
+    def available(self) -> bool:
+        # Unavailable until the timetable is loaded (in the background, after setup).
+        return super().available and self.coordinator.stations() is not None
+
+    @property
+    def native_value(self) -> int | None:
+        return self.coordinator.stations()
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        coordinator = self.coordinator
+        static = getattr(coordinator.provider, "_static", None)
+        attributes: dict[str, Any] = {
+            "config_entry_id": self.entry.entry_id,
+            "provider": coordinator.provider.id,
+            "network": coordinator.provider.network_name,
+            "logo": coordinator.logo,
+            "lines": len(coordinator.lines) or (len(static.lines) if static is not None else 0),
+            "whole_network": bool(getattr(coordinator.provider, "whole_network", False)),
+        }
+        if (pages := coordinator.pages_progress()) is not None:
+            attributes["pages_read"], attributes["pages_total"] = pages
+        return attributes
 
 
 class JourneySensor(JourneyEntity, SensorEntity):

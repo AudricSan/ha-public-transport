@@ -708,7 +708,7 @@ async def test_the_departures_flow_of_a_city_subway(hass, aioclient_mock, freeze
     assert (result["type"], result["step_id"], result["menu_options"]) == (
         FlowResultType.MENU,
         "scope",
-        ["station", "journey"],
+        ["station", "journey", "network_entry"],
     )
     result = await _step(hass, result, {"next_step_id": "station"})
     assert result["step_id"] == "operator"

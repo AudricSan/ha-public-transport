@@ -5,6 +5,7 @@ The pages are invented (`tests/seibu_pages.py`): the structure of the website's,
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 from datetime import date, datetime
 from email.utils import formatdate
@@ -979,3 +980,230 @@ def test_the_map_of_the_lines_has_no_departure(tmp_path) -> None:
     assert not any(static.runs(trip[1], date(2026, 12, 24)) for trip in static.trips.values())
     assert static.stop_calls() == {}
     assert static.timetable is not None and not static.timetable.passages
+
+
+# ── The whole network ───────────────────────────────────────────────────────────────────────────────────────────────
+ALL_PAGES = {(page.code, page.direction) for page in station_pages.LineMap(LINES).pages_of(s.id for s in STATIONS)}
+TOKOROZAWA_PAGES = {("235-16", "1"), ("235-16", "2"), ("238-21", "1"), ("238-21", "2")}
+
+
+async def followed_tokorozawa(hass, tmp_path, *, whole: bool = True):
+    provider = provider_for(hass, tmp_path)
+    [stop] = [s for s in await provider.search_stops("Tokorozawa") if s.name == "Tokorozawa"]
+    provider.follow([stop])
+    provider.whole_network = whole
+    return provider, stop
+
+
+def option_default(flow) -> bool:
+    """The default of the whole network's field of an options form."""
+    return next(key for key in flow["data_schema"].schema if key == "whole_network").default()
+
+
+def page_key(call) -> tuple[str, str]:
+    parts = call[1].path.rstrip("/").split("/")
+    return parts[-2], parts[-1].removeprefix("d")
+
+
+async def test_without_the_option_only_the_pages_that_are_needed_are_read(hass, aioclient_mock, tmp_path, monkeypatch):
+    monkeypatch.setattr(station_pages, "NETWORK_PAGES_PER_SYNC", 20)
+    mock_site(aioclient_mock, Site().add(*trains(10)))
+    provider, stop = await followed_tokorozawa(hass, tmp_path, whole=False)
+    await provider.departures([stop])
+    await provider.departures([stop])
+    await provider._load_static(refresh=True)
+    assert pages_requested(aioclient_mock) == TOKOROZAWA_PAGES
+    assert aioclient_mock.call_count == 4
+
+
+async def test_the_whole_network_is_read_a_batch_at_a_time_nearest_first(hass, aioclient_mock, tmp_path, monkeypatch):
+    monkeypatch.setattr(station_pages, "NETWORK_PAGES_PER_SYNC", 20)
+    mock_site(aioclient_mock, Site().add(*trains(10)))
+    provider, stop = await followed_tokorozawa(hass, tmp_path)
+    await provider.departures([stop])
+    # The followed station's pages first, and all of them; then twenty pages of the network, no more.
+    assert {page_key(call) for call in aioclient_mock.mock_calls[:4]} == TOKOROZAWA_PAGES
+    first = pages_requested(aioclient_mock)
+    assert len(first) == 24 and first > TOKOROZAWA_PAGES
+    # The nearest stations (by lines) are those read: none left out is nearer than one read.
+    costs = provider.line_map.reach({stop.id})
+    where = {(page.code, page.direction): info.station for page, info in provider.line_map.info.items()}
+    far = 1 << 20  # the stations no line of the map joins to Tokorozawa come last
+    assert max(costs.get(where[p], far) for p in first - TOKOROZAWA_PAGES) <= min(
+        costs.get(where[p], far) for p in ALL_PAGES - first
+    )
+    assert max(costs[where[p]] for p in first - TOKOROZAWA_PAGES) < far
+    # Each reading goes on from the last: never more than the batch, and the whole network in the end.
+    for _ in range(20):
+        before = pages_requested(aioclient_mock)
+        await provider.departures([stop])
+        assert len(pages_requested(aioclient_mock) - before) <= 20
+    assert pages_requested(aioclient_mock) == ALL_PAGES
+    assert aioclient_mock.call_count == len(ALL_PAGES)
+    # Nothing is left: the next reading asks for nothing.
+    await provider.departures([stop])
+    assert aioclient_mock.call_count == len(ALL_PAGES)
+    assert not provider._network_todo(provider._store(), station_pages._wall())
+
+
+async def test_pages_of_the_network_not_read_yet_are_no_error(hass, aioclient_mock, tmp_path, monkeypatch, caplog):
+    monkeypatch.setattr(station_pages, "NETWORK_PAGES_PER_SYNC", 10)
+    mock_site(aioclient_mock, Site().add(*trains(10)))
+    provider, stop = await followed_tokorozawa(hass, tmp_path)
+    with caplog.at_level(logging.DEBUG):
+        for _ in range(3):
+            result = await provider.departures([stop])
+            assert {"9001", "9031"} <= {d.train_number for d in result[stop.key]}
+        # The strict reading (the flow's) says nothing of them either.
+        await provider.read_pages()
+    assert [r for r in caplog.records if r.levelno >= logging.WARNING] == []
+    assert not any("could not be read" in r.getMessage() for r in caplog.records)
+    assert len(pages_requested(aioclient_mock)) == 4 + 40
+
+
+async def test_a_refusal_during_the_filling_stops_it_and_keeps_the_followed_station(
+    hass, aioclient_mock, tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setattr(station_pages, "NETWORK_PAGES_PER_SYNC", 30)
+    provider = provider_for(hass, tmp_path)
+    [stop] = [s for s in await provider.search_stops("Shakujii") if s.name == "Shakujii-kōen"]
+    provider.follow([stop])
+    provider.whole_network = True
+    # The 81st page of the network is refused: the filling gets there in the third batch and stops.
+    refused = provider._network_todo(provider._store(), station_pages._wall())[80]
+    mock_site(aioclient_mock, Site().add(*trains(10)), {refused: {"status": 403}})
+    for _ in range(8):
+        result = await provider.departures([stop])
+    assert provider._store().blocked_until > station_pages._wall()
+    assert {"9001", "9031"} <= {d.train_number for d in result[stop.key]}
+    count = aioclient_mock.call_count
+    assert (refused.code, refused.direction) in pages_requested(aioclient_mock)
+    assert count == 2 + 81
+    # Not another request while the day lasts, and the followed station keeps its trains.
+    result = await provider.departures([stop])
+    assert aioclient_mock.call_count == count
+    assert {"9001", "9031"} <= {d.train_number for d in result[stop.key]}
+
+
+async def test_the_pages_of_the_network_are_renewed_when_old_in_the_same_budget(
+    hass, aioclient_mock, tmp_path, monkeypatch
+) -> None:
+    wall = [datetime.now().timestamp()]
+    monkeypatch.setattr(station_pages, "_wall", lambda: wall[0])
+    monkeypatch.setattr(station_pages, "NETWORK_PAGES_PER_SYNC", 500)
+    mock_site(aioclient_mock, Site().add(*trains(10)))
+    provider, stop = await followed_tokorozawa(hass, tmp_path)
+    await provider.departures([stop])
+    assert aioclient_mock.call_count == len(ALL_PAGES)
+    # A week later, every page is old; five of the network's are older still.
+    monkeypatch.setattr(station_pages, "NETWORK_PAGES_PER_SYNC", 50)
+    wall[0] += 8 * 86400
+    oldest = [Page(*p) for p in sorted(ALL_PAGES - TOKOROZAWA_PAGES)[:5]]
+    for page in oldest:
+        provider._store().pages[page].at -= 86400
+    aioclient_mock.mock_calls.clear()
+    await provider.departures([stop])
+    again = pages_requested(aioclient_mock)
+    # Fifty of the network, the oldest first, not the followed station's (renewed with the daily refresh).
+    assert len(again) == 50 and not again & TOKOROZAWA_PAGES
+    assert {(p.code, p.direction) for p in oldest} <= again
+    await provider.departures([stop])
+    assert len(pages_requested(aioclient_mock)) == 100
+    assert aioclient_mock.call_count == 100
+
+
+async def test_the_zip_is_not_made_at_each_batch_but_at_once_for_a_needed_page(
+    hass, aioclient_mock, tmp_path, monkeypatch
+) -> None:
+    wall = [datetime(2026, 12, 23, 9, 0).timestamp()]
+    monkeypatch.setattr(station_pages, "_wall", lambda: wall[0])
+    monkeypatch.setattr(station_pages, "NETWORK_PAGES_PER_SYNC", 20)
+    made: list[float] = []
+    original = SeibuProvider._write_zip
+
+    def counting(self, path, store, now):
+        made.append(now)
+        return original(self, path, store, now)
+
+    monkeypatch.setattr(SeibuProvider, "_write_zip", counting)
+    mock_site(aioclient_mock, Site().add(*trains(10)))
+    provider, stop = await followed_tokorozawa(hass, tmp_path)
+    wall[0] += 1
+    await provider.departures([stop])
+    assert len(made) == 2  # the map of the search, then the followed station
+    # Five more batches, a minute apart: only pages of the network came, the zip stays.
+    for _ in range(5):
+        wall[0] += 60
+        await provider.departures([stop])
+    assert len(made) == 2 and len(pages_requested(aioclient_mock)) == 4 + 120
+    # A needed page (another station followed) makes it at once.
+    [other] = [s for s in await provider.search_stops("Shakujii") if s.name == "Shakujii-kōen"]
+    wall[0] += 60
+    await provider.departures([stop, other])
+    assert len(made) == 3
+    # After the interval, the pages read since are in it.
+    wall[0] += 16 * 60
+    await provider.departures([stop, other])
+    assert len(made) == 4
+    # Filled up: the zip holds the last pages read once the interval has passed again, and is not made again after.
+    for _ in range(10):
+        wall[0] += 1
+        await provider.departures([stop, other])
+    wall[0] += 16 * 60
+    await provider.departures([stop, other])
+    count = len(made)
+    meta = json.loads(provider._paths()[1].read_text())
+    assert meta["signature"] == provider._signature(provider._store(), wall[0])
+    wall[0] += 60
+    await provider.departures([stop, other])
+    assert len(made) == count
+
+
+async def test_the_option_of_an_entry_reaches_the_provider_of_its_network(hass, aioclient_mock, tmp_path, monkeypatch):
+    monkeypatch.setattr(station_pages, "NETWORK_PAGES_PER_SYNC", 10)
+    mock_site(aioclient_mock, Site().add(*trains(10)))
+
+    def station_entry(name: str, station: str, **options) -> MockConfigEntry:
+        return MockConfigEntry(
+            domain=DOMAIN,
+            title=name,
+            unique_id=f"seibu:seibu_train:{BY_NAME[station].id}",
+            data={
+                "provider": "seibu",
+                "stop_id": BY_NAME[station].id,
+                "stop_name": name,
+                "mode": "train",
+                "network": NETWORK.as_dict(),
+                "line_names": {"1": "Ikebukuro Line"},
+            },
+            options={"lines": ["1"], **options},
+        )
+
+    values = {"lines": ["1"], "scan_interval": 60, "max_departures": 6, "alert_sources": ["network"]}
+    plain = station_entry("Shakujii-kōen", "石神井公園")
+    asking = station_entry("Tokorozawa", "所沢", whole_network=True)
+    await setup(hass, plain)
+    provider = plain.runtime_data.provider
+    assert provider.whole_network is False
+    assert len(pages_requested(aioclient_mock)) == 2
+    # One entry of the network asking is enough: the provider is shared.
+    await setup(hass, asking)
+    assert asking.runtime_data.provider is provider and provider.whole_network is True
+    # The option is in the options flow of an entry of a company read from pages.
+    flow = await hass.config_entries.options.async_init(plain.entry_id)
+    assert option_default(flow) is False
+    flow = await hass.config_entries.options.async_init(asking.entry_id)
+    assert option_default(flow) is True
+    result = await hass.config_entries.options.async_configure(flow["flow_id"], {**values, "whole_network": False})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert asking.options["whole_network"] is False
+    # Off for every entry: the behaviour of before.
+    assert asking.runtime_data.provider.whole_network is False
+    # And on again from the other entry; unloaded, the entry no longer asks.
+    flow = await hass.config_entries.options.async_init(plain.entry_id)
+    await hass.config_entries.options.async_configure(flow["flow_id"], {**values, "whole_network": True})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert plain.runtime_data.provider.whole_network is True
+    assert await hass.config_entries.async_unload(plain.entry_id)
+    assert asking.runtime_data.provider.whole_network is False

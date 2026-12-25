@@ -92,12 +92,20 @@
         "description": "Siga as partidas de uma estação, ou um percurso de uma estação a outra com as suas transferências, mesmo entre companhias.",
         "menu_options": {
           "station": "Partidas numa estação",
-          "journey": "Um percurso entre duas estações"
+          "journey": "Um percurso entre duas estações",
+          "network_entry": "Rede completa"
         }
       },
       "journey": {
         "title": "Companhias do percurso",
         "description": "Escolha as companhias cujos comboios o percurso pode usar, incluindo as transferências entre elas. Os seus horários são descarregados uma vez por dia e guardados no Home Assistant. Os operadores ODPT marcados com (API key) precisam da chave ODPT gratuita introduzida no primeiro passo; as redes GTFS-JP não precisam de nenhuma. Os metros de Fukuoka e Nagoya (Subway open data) funcionam sem chave: os seus horários são os dados abertos das duas cidades (CC BY). A Seibu não tem dados abertos: o seu Home Assistant lê as páginas de horários no site oficial seibu.ekitan.com, uma página de cada vez, para uso privado do seu agregado. Só são mostrados os horários previstos, sem atrasos. Esta integração não está ligada à Seibu. O mesmo vale para a JR East (timetables.jreast.co.jp), o Osaka Metro (kensaku.osakametro.co.jp) e o metro de Kobe (kotsu.city.kobe.lg.jp): só horários previstos, lidos página a página; esta integração não está ligada a nenhum deles.",
+        "data": {
+          "companies": "Companhias"
+        }
+      },
+      "network_entry": {
+        "title": "Empresas da rede",
+        "description": "Escolha as empresas cuja rede completa seguir: todas as suas linhas e estações, para o mapa dos comboios. Os seus horários são descarregados uma vez por dia e guardados no Home Assistant. Os operadores ODPT marcados com (API key) precisam da chave ODPT gratuita introduzida no primeiro passo; as redes GTFS-JP não precisam de nenhuma. As empresas lidas a partir das suas páginas de horários (Seibu, JR East, Osaka Metro, o metro de Kobe) leem toda a sua rede em segundo plano, uma página a cada 2 segundos: pode demorar horas.",
         "data": {
           "companies": "Companhias"
         }
@@ -154,7 +162,8 @@
       "cannot_connect": "Os dados da rede não estão acessíveis. Tente mais tarde.",
       "no_station": "A rede não publica nenhuma estação de bicicletas nem parque P+R.",
       "mobility_configured": "As estações desta rede já são seguidas: adicione-as ou remova-as nas opções dessa entrada.",
-      "journey_configured": "Este percurso já é seguido com estas companhias. A volta é um percurso à parte."
+      "journey_configured": "Este percurso já é seguido com estas companhias. A volta é um percurso à parte.",
+      "network_configured": "A rede completa destas empresas já está a ser seguida."
     }
   },
   "options": {
@@ -167,14 +176,16 @@
           "max_departures": "Partidas guardadas",
           "api_key": "Chave de API (opcional)",
           "mobility": "Estações de bicicletas e parques dissuasores",
-          "alert_sources": "Fontes de alertas"
+          "alert_sources": "Fontes de alertas",
+          "whole_network": "Ler toda a rede"
         },
         "data_description": {
           "scan_interval": "Todas as paragens da rede são atualizadas num só pedido, no intervalo mais curto das suas paragens.",
           "max_departures": "Número de próximas partidas nos atributos do sensor da paragem, mostradas pelo cartão.",
           "api_key": "Deixe vazio para usar a API de dados abertos sem chave (esvaziar o campo remove a chave).",
           "mobility": "Seguidos com a paragem: bicicletas e docas livres, lugares livres. Os mais próximos primeiro; cada um tem um sensor e aparece no cartão.",
-          "alert_sources": "De onde vêm os alertas desta paragem. A rede: os alertas da própria rede (predefinição). Sem escolher nada, não há alertas. Cada outra fonte pede depois as suas próprias definições."
+          "alert_sources": "De onde vêm os alertas desta paragem. A rede: os alertas da própria rede (predefinição). Sem escolher nada, não há alertas. Cada outra fonte pede depois as suas próprias definições.",
+          "whole_network": "Lê todas as estações da rede, não só as seguidas: uma página a cada 2 segundos, em segundo plano. Numa rede grande como a JR East pode demorar horas. Apenas para as companhias lidas a partir das suas páginas de horários."
         },
         "sections": {
           "pause": {
@@ -226,6 +237,30 @@
           "max_departures": "Número de próximos percursos nos atributos do sensor.",
           "api_key": "Deixe vazio para usar a API de dados abertos sem chave (esvaziar o campo remove a chave).",
           "alert_sources": "De onde vêm os alertas deste percurso. A rede: os alertas das redes que percorre (predefinição). Sem escolher nada, não há alertas. Cada outra fonte pede depois as suas próprias definições."
+        },
+        "sections": {
+          "pause": {
+            "name": "Pausar atualizações (opcional)",
+            "data": {
+              "days": "Dias inteiros",
+              "start": "Início da pausa diária",
+              "end": "Fim da pausa diária",
+              "first": "De (inclusive)",
+              "last": "Até (inclusive)"
+            }
+          }
+        }
+      },
+      "network_entry": {
+        "title": "Opções da rede",
+        "data": {
+          "scan_interval": "Intervalo de atualização",
+          "api_key": "Chave de API (opcional)",
+          "whole_network": "Ler toda a rede"
+        },
+        "data_description": {
+          "api_key": "Deixe vazio para usar a API de dados abertos sem chave (esvaziar o campo remove a chave).",
+          "whole_network": "Lê todas as estações da rede, não só as seguidas: uma página a cada 2 segundos, em segundo plano. Numa rede grande como a JR East pode demorar horas. Apenas para as companhias lidas a partir das suas páginas de horários."
         },
         "sections": {
           "pause": {
@@ -334,6 +369,9 @@
       },
       "journey_arrival": {
         "name": "Chegada"
+      },
+      "network": {
+        "name": "Estações"
       }
     },
     "binary_sensor": {

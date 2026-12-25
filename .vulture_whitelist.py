@@ -36,6 +36,7 @@ _.async_step_station  # unused method (custom_components/public_transport/config
 _.async_step_origin_search  # unused method (custom_components/public_transport/config_flow.py:411)
 _.async_step_origin  # unused method (custom_components/public_transport/config_flow.py:443)
 _.async_step_destination  # unused method (custom_components/public_transport/config_flow.py:449)
+_.async_step_create_network  # unused method (custom_components/public_transport/config_flow.py)
 _.async_step_alert_ekispert  # unused method (custom_components/public_transport/alert_flow.py)
 _.async_step_alert_navitime  # unused method (custom_components/public_transport/alert_flow.py)
 _.async_step_alert_phone  # unused method (custom_components/public_transport/alert_flow.py)

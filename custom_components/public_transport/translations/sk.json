@@ -92,12 +92,20 @@
         "description": "Sledujte odchody z jednej stanice alebo cestu z jednej stanice do druhej s prestupmi, aj medzi spoločnosťami.",
         "menu_options": {
           "station": "Odchody zo stanice",
-          "journey": "Cesta medzi dvoma stanicami"
+          "journey": "Cesta medzi dvoma stanicami",
+          "network_entry": "Celá sieť"
         }
       },
       "journey": {
         "title": "Spoločnosti cesty",
         "description": "Vyberte spoločnosti, ktorých vlaky môže cesta použiť, vrátane prestupov medzi nimi. Ich cestovné poriadky sa sťahujú raz denne a ukladajú sa v Home Assistant. Prevádzkovatelia ODPT označení (API key) vyžadujú bezplatný kľúč ODPT zadaný v prvom kroku; siete GTFS-JP žiadny nevyžadujú. Metrá vo Fukuoke a Nagoji (Subway open data) fungujú bez kľúča: ich cestovné poriadky sú otvorené dáta oboch miest (CC BY). Seibu nemá otvorené údaje: váš Home Assistant číta jej stránky s cestovnými poriadkami z oficiálnej webovej stránky seibu.ekitan.com, po jednej stránke naraz, na súkromné použitie vašej domácnosti. Zobrazujú sa iba plánované časy, bez meškaní. Táto integrácia nie je prepojená so Seibu. To isté platí pre JR East (timetables.jreast.co.jp), Osaka Metro (kensaku.osakametro.co.jp) a metro v Kóbe (kotsu.city.kobe.lg.jp): len plánované časy, čítané stránku po stránke; táto integrácia nie je prepojená so žiadnou z nich.",
+        "data": {
+          "companies": "Spoločnosti"
+        }
+      },
+      "network_entry": {
+        "title": "Spoločnosti siete",
+        "description": "Vyberte spoločnosti, ktorých celú sieť chcete sledovať: všetky ich linky a stanice, pre mapu vlakov. Ich cestovné poriadky sa sťahujú raz denne a ukladajú sa v Home Assistant. Operátori ODPT označení (API key) potrebujú bezplatný kľúč ODPT zadaný v prvom kroku; siete GTFS-JP žiadny nepotrebujú. Spoločnosti čítané z ich stránok s cestovnými poriadkami (Seibu, JR East, Osaka Metro, metro v Kóbe) čítajú celú svoju sieť na pozadí, jednu stránku každé 2 sekundy: môže to trvať hodiny.",
         "data": {
           "companies": "Spoločnosti"
         }
@@ -154,7 +162,8 @@
       "cannot_connect": "Údaje siete nie sú dostupné. Skúste to neskôr.",
       "no_station": "Sieť nezverejňuje žiadnu stanicu bicyklov ani parkovisko P+R.",
       "mobility_configured": "Stanice tejto siete sa už sledujú: pridajte ich alebo odoberte v možnostiach tejto položky.",
-      "journey_configured": "Táto cesta sa už sleduje s týmito spoločnosťami. Spiatočná cesta je samostatná."
+      "journey_configured": "Táto cesta sa už sleduje s týmito spoločnosťami. Spiatočná cesta je samostatná.",
+      "network_configured": "Celá sieť týchto spoločností sa už sleduje."
     }
   },
   "options": {
@@ -167,14 +176,16 @@
           "max_departures": "Uchované odchody",
           "api_key": "API kľúč (voliteľný)",
           "mobility": "Stanice bicyklov a parkoviská P+R",
-          "alert_sources": "Zdroje upozornení"
+          "alert_sources": "Zdroje upozornení",
+          "whole_network": "Čítať celú sieť"
         },
         "data_description": {
           "scan_interval": "Všetky zastávky siete sa aktualizujú jednou požiadavkou, v najkratšom intervale jej zastávok.",
           "max_departures": "Počet najbližších odchodov v atribútoch snímača zastávky, ktoré zobrazuje karta.",
           "api_key": "Nechajte prázdne na použitie API otvorených dát bez kľúča (vyprázdnené pole kľúč odstráni).",
           "mobility": "Sledované so zastávkou: bicykle a voľné stojany, voľné miesta. Najbližšie najprv; každé má senzor a zobrazí sa na karte.",
-          "alert_sources": "Odkiaľ prichádzajú upozornenia tejto zastávky. Sieť: upozornenia samotnej siete (predvolené). Ak nevyberiete nič, upozornenia nie sú. Každý ďalší zdroj si potom pýta vlastné nastavenia."
+          "alert_sources": "Odkiaľ prichádzajú upozornenia tejto zastávky. Sieť: upozornenia samotnej siete (predvolené). Ak nevyberiete nič, upozornenia nie sú. Každý ďalší zdroj si potom pýta vlastné nastavenia.",
+          "whole_network": "Číta všetky stanice siete, nielen sledované: jedna stránka každé 2 sekundy, na pozadí. Pri veľkej sieti, ako je JR East, to môže trvať hodiny. Len pre spoločnosti čítané z ich stránok s cestovnými poriadkami."
         },
         "sections": {
           "pause": {
@@ -226,6 +237,30 @@
           "max_departures": "Počet nasledujúcich ciest v atribútoch senzora.",
           "api_key": "Nechajte prázdne na použitie API otvorených dát bez kľúča (vyprázdnené pole kľúč odstráni).",
           "alert_sources": "Odkiaľ prichádzajú upozornenia tejto cesty. Sieť: upozornenia sietí, ktorými ide (predvolené). Ak nevyberiete nič, upozornenia nie sú. Každý ďalší zdroj si potom pýta vlastné nastavenia."
+        },
+        "sections": {
+          "pause": {
+            "name": "Pozastaviť aktualizácie (voliteľné)",
+            "data": {
+              "days": "Celé dni",
+              "start": "Začiatok dennej prestávky",
+              "end": "Koniec dennej prestávky",
+              "first": "Od (vrátane)",
+              "last": "Do (vrátane)"
+            }
+          }
+        }
+      },
+      "network_entry": {
+        "title": "Možnosti siete",
+        "data": {
+          "scan_interval": "Interval aktualizácie",
+          "api_key": "API kľúč (voliteľný)",
+          "whole_network": "Čítať celú sieť"
+        },
+        "data_description": {
+          "api_key": "Nechajte prázdne na použitie API otvorených dát bez kľúča (vyprázdnené pole kľúč odstráni).",
+          "whole_network": "Číta všetky stanice siete, nielen sledované: jedna stránka každé 2 sekundy, na pozadí. Pri veľkej sieti, ako je JR East, to môže trvať hodiny. Len pre spoločnosti čítané z ich stránok s cestovnými poriadkami."
         },
         "sections": {
           "pause": {
@@ -334,6 +369,9 @@
       },
       "journey_arrival": {
         "name": "Príchod"
+      },
+      "network": {
+        "name": "Stanice"
       }
     },
     "binary_sensor": {

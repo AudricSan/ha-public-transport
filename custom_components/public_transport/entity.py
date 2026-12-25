@@ -1,5 +1,5 @@
 """Base entities: one service device per followed stop (or per entry of bike-share stations and park-and-rides), and
-one per journey."""
+one per journey, and one per company of a whole network."""
 
 from __future__ import annotations
 
@@ -128,6 +128,29 @@ class PublicTransportEntity(AlertSources, CoordinatorEntity[NetworkCoordinator])
 
     def alert_dicts(self, alerts: list[Alert]) -> list[dict[str, Any]]:
         return alert_records(alerts, lambda lid: self.line(lid).short_name, self.line_ids)
+
+
+class NetworkEntity(CoordinatorEntity[NetworkCoordinator]):
+    """An entity of one company of a whole network entry, on a device of that company (a company has its own
+    coordinator, the one a stop of that company uses, so the entry's `runtime_data` is the group of them)."""
+
+    _attr_has_entity_name = True
+
+    def __init__(self, entry: PublicTransportConfigEntry, coordinator: NetworkCoordinator, key: str) -> None:
+        super().__init__(coordinator)
+        provider = coordinator.provider
+        self.entry = entry
+        self._attr_translation_key = key
+        self._attr_unique_id = f"{entry.entry_id}_{provider.key}_{key}"
+        self._attr_attribution = provider.attribution
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, f"{entry.entry_id}_{provider.key}")},
+            name=provider.network_name,
+            manufacturer=provider.network_name,
+            model="Network",
+            entry_type=DeviceEntryType.SERVICE,
+            configuration_url=provider.url,
+        )
 
 
 class JourneyEntity(AlertSources, CoordinatorEntity[JourneyCoordinator]):

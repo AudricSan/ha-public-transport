@@ -40,7 +40,7 @@ from homeassistant.util import dt as dt_util
 
 from . import journeys
 from .const import CONF_KIND, DOMAIN, KIND_MOBILITY
-from .coordinator import JourneyCoordinator, PublicTransportConfigEntry
+from .coordinator import JourneyCoordinator, NetworkGroup, PublicTransportConfigEntry
 from .providers import GtfsProvider, Provider, ProviderError
 from .providers.gtfs import GtfsStatic, _int, _rows, _seconds
 
@@ -63,8 +63,9 @@ MAX_STOPS = 50
 MAX_TRAINS = 150
 MAX_LINES = 40
 MAX_TRIPS = 20_000
-# The networks built for the map alone (a journey's own is used when it has one): a few, and only the ones in use.
-MAX_NETWORKS = 3
+# The networks built for the map alone (a journey's own is used when it has one): a few, and only the ones in use
+# (the seven companies of the Japanese network entries, and one more).
+MAX_NETWORKS = 8
 # Per line: the tracks drawn at most, the points of its shape, the trains seen at one station kept to be counted.
 MAX_SPINES = 6
 MAX_SHAPE_POINTS = 150
@@ -531,7 +532,9 @@ def _forget_unused(hass: HomeAssistant) -> None:
             used.update(
                 p.key
                 for p in (
-                    coordinator.providers if isinstance(coordinator, JourneyCoordinator) else [coordinator.provider]
+                    coordinator.providers
+                    if isinstance(coordinator, JourneyCoordinator | NetworkGroup)
+                    else [coordinator.provider]
                 )
             )
     for key in [k for k in _NETWORKS if k not in used]:
@@ -552,8 +555,14 @@ def _routes_of(static: GtfsStatic, stops: list[str]) -> set[str]:
 
 
 def _targets(entry: PublicTransportConfigEntry) -> list[tuple[Provider, set[str] | None, list[str]]]:
-    """What the entry follows: (provider, the lines a journey rides there, the stops that tell the lines otherwise)."""
+    """What the entry follows: (provider, the lines a journey rides there, the stops that tell the lines otherwise).
+    A whole network rides every line of each of its companies (none until the company's timetable is loaded)."""
     coordinator = entry.runtime_data
+    if isinstance(coordinator, NetworkGroup):
+        return [
+            (p, set(static.lines) if (static := getattr(p, "_static", None)) is not None else None, [])
+            for p in coordinator.providers
+        ]
     if isinstance(coordinator, JourneyCoordinator):
         ridden: dict[str, set[str]] = defaultdict(set)
         for journey in coordinator.journeys_now():

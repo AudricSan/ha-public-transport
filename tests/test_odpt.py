@@ -456,7 +456,7 @@ async def _start(hass, **extra):
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"provider": "odpt", **extra})
     # The networks of ODPT combine into journeys: the menu asks what to follow.
     assert (result["type"], result["step_id"]) == (FlowResultType.MENU, "scope")
-    assert result["menu_options"] == ["station", "journey"]
+    assert result["menu_options"] == ["station", "journey", "network_entry"]
     return await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "station"})
 
 
