@@ -109,6 +109,8 @@ async def test_options_flow(hass, aioclient_mock) -> None:
     assert result["step_id"] == "init"
     lines = [o["value"] for o in result["data_schema"].schema["lines"].config["options"]]
     assert lines == ["0004", "0011"]
+    # The whole network is an option of the companies read from their timetable pages only.
+    assert "whole_network" not in {str(key) for key in result["data_schema"].schema}
 
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"lines": [], "scan_interval": 60, "max_departures": 4}

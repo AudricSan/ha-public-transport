@@ -5,6 +5,7 @@ The pages are invented (`tests/jreast_pages.py`): the structure of the website's
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import replace
 from datetime import date, datetime, timedelta
 from functools import partial
@@ -239,6 +240,18 @@ def test_a_timetable_page_is_read_with_its_own_legend() -> None:
         ["", 7 * 60 + 10, "無印", "無印", [], ""],
         ["9003", 24 * 60 + 5, "無印", "無印", ["◆", "■"], "060"],
     ]
+
+
+def test_an_hour_with_no_departure_is_no_departure() -> None:
+    # The site writes an empty cell for an hour no train leaves in (a rapid that does not stop at midday).
+    empty = (
+        '<tr id="time_11">\n<td>11時</td>\n<td>\n'
+        '<div class="timetable_time"><br /><span class="minute"><br /></span></div>\n</td>\n</tr>'
+    )
+    page = timetable([("9001", minute("6:43"), "普通", "新木場", (), "150")])
+    page = page.replace('<tr id="time_6">', empty + '\n<tr id="time_6">')
+    assert 'id="time_11"' in page
+    assert reader().parse_page(page)[1][1:] == [["9001", 6 * 60 + 43, "無印", "無印", [], "150"]]
 
 
 def test_abbreviations_that_share_a_meaning_are_each_read() -> None:
@@ -950,3 +963,118 @@ async def test_the_trains_of_a_journey_are_the_same_whenever_it_is_planned(
     wall[0] += 8 * 86400
     second.journey_scope({IKEBUKURO}, {SHINJUKU}, set())
     assert second._train_choice is None
+
+
+# ── The whole network ───────────────────────────────────────────────────────────────────────────────────────────────
+GENERIC_WAY = Way("01", "山手線", "東京方面 (内回り)")
+
+
+def mock_whole_network(aioclient_mock) -> None:
+    """The pages of `world()` answer first; every other station answers with an index of one line and direction, and
+    the timetable page of it (invented)."""
+    mock_site(aioclient_mock, world())
+    index = index_html("0108", [GENERIC_WAY])
+    page = timetable_html("池袋", GENERIC_WAY, [("", minute("10:00"), "普通", "東京", (), "")])
+    aioclient_mock.get(re.compile(rf"{re.escape(jreast.ADDRESS)}/timetable/list\d{{4}}\.html"), text=index)
+    aioclient_mock.get(
+        re.compile(rf"{re.escape(jreast.ADDRESS)}/\d{{4}}/timetable/tt\d{{4}}/\d{{6}}[01]\.html"), text=page
+    )
+
+
+def shinjuku_pages() -> set[str]:
+    return {"list0866"} | {f"tt0866/0866{dd}{day}" for dd in ("01", "02", "03", "07", "10", "11") for day in "01"}
+
+
+def short(url: str) -> str:
+    """An address as `pages_requested` writes it: `list0108`, `tt0108/0108010`, `train/150/9001`."""
+    parts = url.removeprefix(jreast.ADDRESS).strip("/").removesuffix(".html").split("/")
+    return parts[1] if parts[0] == "timetable" else "/".join(parts[1:]).removeprefix("timetable/")
+
+
+def kind_of(url: str) -> str:
+    return "train" if "/train/" in url else "list" if "/list" in url else "tt"
+
+
+async def followed_shinjuku(hass, tmp_path, *, whole: bool = True):
+    provider = provider_for(hass, tmp_path)
+    [stop] = [s for s in await provider.search_stops("Shinjuku") if s.id == SHINJUKU]
+    provider.follow([stop])
+    provider.whole_network = whole
+    return provider, stop
+
+
+async def test_without_the_option_the_network_is_not_read(hass, aioclient_mock, tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(station_pages, "NETWORK_PAGES_PER_SYNC", 50)
+    mock_whole_network(aioclient_mock)
+    provider, stop = await followed_shinjuku(hass, tmp_path, whole=False)
+    await provider.departures([stop])
+    await provider.departures([stop])
+    assert pages_requested(aioclient_mock) == shinjuku_pages()
+
+
+async def test_the_indexes_of_every_station_then_their_pages_and_no_train(
+    hass, aioclient_mock, tmp_path, monkeypatch, caplog
+) -> None:
+    monkeypatch.setattr(station_pages, "NETWORK_PAGES_PER_SYNC", 600)
+    mock_whole_network(aioclient_mock)
+    provider, stop = await followed_shinjuku(hass, tmp_path)
+    with caplog.at_level(logging.DEBUG):
+        await provider.departures([stop])
+    seen = requested(aioclient_mock)
+    # The followed station's pages first, all of them; then six hundred indexes, the nearest stations first.
+    assert {short(u) for u in seen[:13]} == shinjuku_pages()
+    assert len(seen) == 13 + 600 and {kind_of(u) for u in seen[13:]} == {"list"}
+    near = provider.line_map.reach({SHINJUKU})
+    read = {short(u).removeprefix("list") for u in seen[13:]}
+    far = 1 << 20
+    left = {s.id for s in STATIONS} - read - {SHINJUKU}
+    assert max(near.get(s, far) for s in read) <= min(near.get(s, far) for s in left)
+    # What is not read yet is no error, and says nothing.
+    assert [r for r in caplog.records if r.levelno >= logging.WARNING] == []
+    for _ in range(12):
+        await provider.departures([stop])
+    seen = requested(aioclient_mock)
+    assert len(seen) == len(set(seen))
+    lists = [i for i, u in enumerate(seen) if kind_of(u) == "list"]
+    assert len(lists) == len(STATIONS)
+    # Every index before the other timetable pages of the network, and no page of a train.
+    network_pages = [i for i, u in enumerate(seen[13:], 13) if kind_of(u) == "tt"]
+    assert network_pages and max(lists) < min(network_pages)
+    assert not [u for u in seen if kind_of(u) == "train"]
+    # A station of the network that is no part of the invented site: its direction, both kinds of day.
+    other = next(s.id for s in STATIONS if s.id not in {SHINJUKU, IKEBUKURO, OCHANOMIZU})
+    assert {f"tt{other}/{other}010", f"tt{other}/{other}011"} <= pages_requested(aioclient_mock)
+    assert not provider._network_todo(provider._store(), station_pages._wall())
+
+
+async def test_the_pages_of_the_network_read_at_once_are_at_most_the_budget(
+    hass, aioclient_mock, tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setattr(station_pages, "NETWORK_PAGES_PER_SYNC", 7)
+    mock_whole_network(aioclient_mock)
+    provider, stop = await followed_shinjuku(hass, tmp_path)
+    await provider.departures([stop])
+    assert aioclient_mock.call_count == 13 + 7
+    await provider.departures([stop])
+    assert aioclient_mock.call_count == 13 + 14
+
+
+def test_the_loop_of_the_yamanote_line_has_an_english_destination() -> None:
+    """The pages write the loop as a destination of its own (環状運転): it is not a station, and gets an English name
+    like the others have."""
+    loop = ((IKEBUKURO, "18:13", YAMANOTE_I), (SHINJUKU, "18:22", YAMANOTE))
+    trips = assemble(Site().add(Train("1762", loop, "環状運転", days=("0",)), Train("1763", loop, "新宿", days=("0",))))
+    assert (trips["0-1762"].headsign, trips["0-1762"].headsign_en) == ("環状運転", "Loop")
+    assert (trips["0-1763"].headsign, trips["0-1763"].headsign_en) == ("新宿", "Shinjuku")
+    rapid = assemble(Site().add(Train("1764", loop, "環状運転", "快速", days=("0",))))["0-1764"]
+    assert rapid.headsign_en == "Rapid Loop"
+
+
+async def test_the_departures_of_the_yamanote_line_say_loop(hass, aioclient_mock, tmp_path) -> None:
+    mock_site(aioclient_mock, world())
+    provider = provider_for(hass, tmp_path)
+    [stop] = [s for s in await provider.search_stops("Ikebukuro") if s.id == IKEBUKURO]
+    provider.follow([stop])
+    departures = (await provider.departures([stop]))[stop.key]
+    loop = [d for d in departures if d.line == "Yamanote Line"]
+    assert loop and {d.destination for d in loop} == {"Loop"}

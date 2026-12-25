@@ -75,12 +75,20 @@
         "description": "Urmăriți plecările dintr-o gară sau o călătorie dintr-o gară în alta, cu schimburile ei, chiar între companii.",
         "menu_options": {
           "station": "Plecări dintr-o gară",
-          "journey": "O călătorie între două gări"
+          "journey": "O călătorie între două gări",
+          "network_entry": "Rețea completă"
         }
       },
       "journey": {
         "title": "Companiile călătoriei",
         "description": "Alegeți companiile ale căror trenuri le poate folosi călătoria, inclusiv schimburile dintre ele. Orarele lor sunt descărcate o dată pe zi și păstrate în Home Assistant. Operatorii ODPT marcați cu (API key) cer cheia ODPT gratuită introdusă la primul pas; rețelele GTFS-JP nu cer niciuna. Metrourile din Fukuoka și Nagoya (Subway open data) funcționează fără cheie: orarele lor sunt datele deschise ale celor două orașe (CC BY). Seibu nu are date deschise: Home Assistant citește paginile sale cu orare de pe site-ul oficial seibu.ekitan.com, câte o pagină, pentru uzul privat al gospodăriei dvs. Sunt afișate doar orele prevăzute, fără întârzieri. Această integrare nu este legată de Seibu. La fel este și pentru JR East (timetables.jreast.co.jp), Osaka Metro (kensaku.osakametro.co.jp) și metroul din Kobe (kotsu.city.kobe.lg.jp): doar orele programate, citite pagină cu pagină; această integrare nu este legată de niciuna dintre ele.",
+        "data": {
+          "companies": "Companii"
+        }
+      },
+      "network_entry": {
+        "title": "Companiile rețelei",
+        "description": "Alegeți companiile a căror rețea completă o urmăriți: toate liniile și stațiile lor, pentru harta trenurilor. Orarele lor sunt descărcate o dată pe zi și păstrate în Home Assistant. Operatorii ODPT marcați cu (API key) au nevoie de cheia ODPT gratuită introdusă la primul pas; rețelele GTFS-JP nu au nevoie de niciuna. Companiile citite din paginile lor de orare (Seibu, JR East, Osaka Metro, metroul din Kobe) își citesc toată rețeaua în fundal, o pagină la 2 secunde: poate dura ore.",
         "data": {
           "companies": "Companii"
         }
@@ -136,7 +144,8 @@
       "cannot_connect": "Datele rețelei nu pot fi accesate. Încercați mai târziu.",
       "no_station": "Rețeaua nu publică nicio stație de biciclete și nicio parcare P+R.",
       "mobility_configured": "Stațiile acestei rețele sunt deja urmărite: adăugați-le sau eliminați-le din opțiunile acelei intrări.",
-      "journey_configured": "Această călătorie este deja urmărită cu aceste companii. Întoarcerea este o călătorie separată."
+      "journey_configured": "Această călătorie este deja urmărită cu aceste companii. Întoarcerea este o călătorie separată.",
+      "network_configured": "Rețeaua completă a acestor companii este deja urmărită."
     }
   },
   "options": {
@@ -149,14 +158,16 @@
           "max_departures": "Plecări păstrate",
           "api_key": "Cheie API (opțională)",
           "mobility": "Stații de biciclete și parcări de transfer",
-          "alert_sources": "Surse de alerte"
+          "alert_sources": "Surse de alerte",
+          "whole_network": "Citește toată rețeaua"
         },
         "data_description": {
           "scan_interval": "Toate stațiile rețelei sunt actualizate printr-o singură cerere, la cel mai scurt interval al stațiilor sale.",
           "max_departures": "Numărul de plecări următoare din atributele senzorului stației, afișate de card.",
           "api_key": "Lăsați gol pentru a folosi API-ul de date deschise fără cheie (golirea câmpului elimină cheia).",
           "mobility": "Urmărite cu stația: biciclete și locuri libere, locuri de parcare libere. Cele mai apropiate primele; fiecare are un senzor și apare pe card.",
-          "alert_sources": "De unde vin alertele acestei stații. Rețeaua: alertele rețelei însăși (implicit). Fără nicio bifă nu există alerte. Fiecare altă sursă cere apoi propriile setări."
+          "alert_sources": "De unde vin alertele acestei stații. Rețeaua: alertele rețelei însăși (implicit). Fără nicio bifă nu există alerte. Fiecare altă sursă cere apoi propriile setări.",
+          "whole_network": "Citește toate stațiile rețelei, nu doar pe cele urmărite: o pagină la fiecare 2 secunde, în fundal. Pentru o rețea mare precum JR East poate dura ore. Doar pentru companiile citite din paginile lor de orare."
         },
         "sections": {
           "pause": {
@@ -208,6 +219,30 @@
           "max_departures": "Numărul următoarelor călătorii din atributele senzorului.",
           "api_key": "Lăsați gol pentru a folosi API-ul de date deschise fără cheie (golirea câmpului elimină cheia).",
           "alert_sources": "De unde vin alertele acestui traseu. Rețeaua: alertele rețelelor pe care le parcurge (implicit). Fără nicio bifă nu există alerte. Fiecare altă sursă cere apoi propriile setări."
+        },
+        "sections": {
+          "pause": {
+            "name": "Pauză actualizări (opțional)",
+            "data": {
+              "days": "Zile întregi",
+              "start": "Începutul pauzei zilnice",
+              "end": "Sfârșitul pauzei zilnice",
+              "first": "De la (inclusiv)",
+              "last": "Până la (inclusiv)"
+            }
+          }
+        }
+      },
+      "network_entry": {
+        "title": "Opțiunile rețelei",
+        "data": {
+          "scan_interval": "Interval de actualizare",
+          "api_key": "Cheie API (opțională)",
+          "whole_network": "Citește toată rețeaua"
+        },
+        "data_description": {
+          "api_key": "Lăsați gol pentru a folosi API-ul de date deschise fără cheie (golirea câmpului elimină cheia).",
+          "whole_network": "Citește toate stațiile rețelei, nu doar pe cele urmărite: o pagină la fiecare 2 secunde, în fundal. Pentru o rețea mare precum JR East poate dura ore. Doar pentru companiile citite din paginile lor de orare."
         },
         "sections": {
           "pause": {
@@ -316,6 +351,9 @@
       },
       "journey_arrival": {
         "name": "Sosire"
+      },
+      "network": {
+        "name": "Stații"
       }
     },
     "binary_sensor": {

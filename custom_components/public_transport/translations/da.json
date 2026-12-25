@@ -75,12 +75,20 @@
         "description": "Følg afgangene fra en station, eller en rejse fra en station til en anden med sine skift, også mellem selskaber.",
         "menu_options": {
           "station": "Afgange fra en station",
-          "journey": "En rejse mellem to stationer"
+          "journey": "En rejse mellem to stationer",
+          "network_entry": "Hele nettet"
         }
       },
       "journey": {
         "title": "Rejsens selskaber",
         "description": "Vælg de selskaber, hvis tog rejsen må bruge, inklusive skift mellem dem. Deres køreplaner hentes én gang i døgnet og gemmes i Home Assistant. ODPT-operatørerne markeret med (API key) kræver den gratis ODPT-nøgle fra det første trin; GTFS-JP-nettene kræver ingen. Metroerne i Fukuoka og Nagoya (Subway open data) virker uden nøgle: deres køreplaner er de to byers åbne data (CC BY). Seibu har ingen åbne data: din Home Assistant læser dens køreplansider fra det officielle websted seibu.ekitan.com, én side ad gangen, til din husstands private brug. Kun de planlagte tider vises, uden forsinkelser. Denne integration har ingen forbindelse til Seibu. Det samme gælder JR East (timetables.jreast.co.jp), Osaka Metro (kensaku.osakametro.co.jp) og Kobes metro (kotsu.city.kobe.lg.jp): kun planlagte tider, læst side for side; integrationen har ingen forbindelse til nogen af dem.",
+        "data": {
+          "companies": "Selskaber"
+        }
+      },
+      "network_entry": {
+        "title": "Selskaber i nettet",
+        "description": "Vælg de selskaber, hvis hele net du vil følge: alle deres linjer og stationer, til togkortet. Deres køreplaner hentes én gang om dagen og gemmes i Home Assistant. ODPT-operatørerne markeret med (API key) kræver den gratis ODPT-nøgle fra første trin; GTFS-JP-nettene kræver ingen. Selskaber, der læses fra deres køreplansider (Seibu, JR East, Osaka Metro, Kobes metro), læser hele deres net i baggrunden, én side hvert 2. sekund: det kan tage timer.",
         "data": {
           "companies": "Selskaber"
         }
@@ -136,7 +144,8 @@
       "cannot_connect": "Nettets data kan ikke nås. Prøv igen senere.",
       "no_station": "Netværket udgiver ingen cykelstation eller P+R-plads.",
       "mobility_configured": "Dette netværks stationer følges allerede: tilføj eller fjern dem i indstillingerne for den post.",
-      "journey_configured": "Denne rejse følges allerede med disse selskaber. Hjemrejsen er en rejse for sig."
+      "journey_configured": "Denne rejse følges allerede med disse selskaber. Hjemrejsen er en rejse for sig.",
+      "network_configured": "Hele nettet for disse selskaber følges allerede."
     }
   },
   "options": {
@@ -149,14 +158,16 @@
           "max_departures": "Gemte afgange",
           "api_key": "API-nøgle (valgfri)",
           "mobility": "Cykelstationer og P+R-pladser",
-          "alert_sources": "Kilder til advarsler"
+          "alert_sources": "Kilder til advarsler",
+          "whole_network": "Læs hele nettet"
         },
         "data_description": {
           "scan_interval": "Alle netværkets stoppesteder opdateres i én forespørgsel med det korteste interval blandt dets stoppesteder.",
           "max_departures": "Antal kommende afgange i stoppestedssensorens attributter, vist af kortet.",
           "api_key": "Lad stå tom for at bruge open data-API'et uden nøgle (et tømt felt fjerner nøglen).",
           "mobility": "Følges med stoppestedet: cykler og ledige stativer, ledige pladser. Nærmeste først; hver får en sensor og vises på kortet.",
-          "alert_sources": "Hvor advarslerne for dette stoppested kommer fra. Nettet: nettets egne advarsler (standard). Vælges intet, er der ingen advarsler. Hver anden kilde beder derefter om sine egne indstillinger."
+          "alert_sources": "Hvor advarslerne for dette stoppested kommer fra. Nettet: nettets egne advarsler (standard). Vælges intet, er der ingen advarsler. Hver anden kilde beder derefter om sine egne indstillinger.",
+          "whole_network": "Læser alle stationer på nettet, ikke kun de fulgte: én side hvert 2. sekund, i baggrunden. På et stort net som JR East kan det tage timer. Kun for selskaber, der læses fra deres køreplansider."
         },
         "sections": {
           "pause": {
@@ -208,6 +219,30 @@
           "max_departures": "Antal kommende rejser i sensorens attributter.",
           "api_key": "Lad stå tom for at bruge open data-API'et uden nøgle (et tømt felt fjerner nøglen).",
           "alert_sources": "Hvor advarslerne for denne rejse kommer fra. Nettet: advarslerne fra de net, den kører på (standard). Vælges intet, er der ingen advarsler. Hver anden kilde beder derefter om sine egne indstillinger."
+        },
+        "sections": {
+          "pause": {
+            "name": "Sæt opdateringer på pause (valgfrit)",
+            "data": {
+              "days": "Hele dage",
+              "start": "Daglig pause fra",
+              "end": "Daglig pause til",
+              "first": "Fra og med",
+              "last": "Til og med"
+            }
+          }
+        }
+      },
+      "network_entry": {
+        "title": "Netindstillinger",
+        "data": {
+          "scan_interval": "Opdateringsinterval",
+          "api_key": "API-nøgle (valgfri)",
+          "whole_network": "Læs hele nettet"
+        },
+        "data_description": {
+          "api_key": "Lad stå tom for at bruge open data-API'et uden nøgle (et tømt felt fjerner nøglen).",
+          "whole_network": "Læser alle stationer på nettet, ikke kun de fulgte: én side hvert 2. sekund, i baggrunden. På et stort net som JR East kan det tage timer. Kun for selskaber, der læses fra deres køreplansider."
         },
         "sections": {
           "pause": {
@@ -316,6 +351,9 @@
       },
       "journey_arrival": {
         "name": "Ankomst"
+      },
+      "network": {
+        "name": "Stationer"
       }
     },
     "binary_sensor": {

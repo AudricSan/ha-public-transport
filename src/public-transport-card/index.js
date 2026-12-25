@@ -5,6 +5,7 @@ import "./header-icon.js";
 import "./i18n/transporti18n.js";
 import "./i18n-helpers.js";
 import "./banner-s-illustration.js";
+import "./banner-s-header.js";
 import "./public-transport-card-2.js";
 import "./public-transport-mini.js";
 import "./public-transport-mobility.js";

@@ -429,15 +429,15 @@ test('the card draws the lines, the stations, the trains, the permanent mention 
   assert.match(html, /class="train dwell" style="--c:#e2001a" transform="translate\(/);
   assert.match(html, /aria-label="L1 to Charlie · At Alpha · Timetable"/);
   assert.match(html, /<p class="note">Position estimated from the timetable<\/p>/);
-  assert.match(html, /class="pill idle"[^>]*><span class="dot"><\/span>Timetable</);
+  assert.match(html, /class="banner train st-none"[\s\S]*<span class="hpill" title="Timetable"><span class="dot"><\/span><span class="t">Timetable<\/span><\/span>/);
   assert.match(html, /Trains: 1/);
   // The feed answered but no train shown has an update: the timetable alone.
   c.el._data = answer({ realtime: true });
   c.el._render();
-  assert.match(c.html(), /class="pill idle"[^>]*><span class="dot"><\/span>Timetable</);
+  assert.match(c.html(), /class="banner train st-none"[\s\S]*<span class="hpill" title="Timetable"><span class="dot"><\/span><span class="t">Timetable<\/span><\/span>/);
   c.el._data = answer({ realtime: true, trains: [{ ...answer().trains[0], delay: 1, realtime: true }] });
   c.el._render();
-  assert.match(c.html(), /class="pill ok"[^>]*><span class="dot"><\/span>Real time</);
+  assert.match(c.html(), /class="banner train st-ontime"[\s\S]*<span class="hpill" title="Real time"><span class="dot"><\/span><span class="t">Real time<\/span><\/span>/);
   assert.match(c.html(), /Position estimated from the timetable/);
 });
 
@@ -452,6 +452,63 @@ test('the title is the option, or the map\'s', () => {
   plain.el._state = 'ready';
   plain.el._render();
   assert.match(plain.html(), /class="name">Network map</);
+});
+
+test('the header is the banner of the other cards: round icon, title, status pill, summary line, rail scene, 10 px rail ground', () => {
+  const c = card();
+  c.el._data = answer();
+  c.el._state = 'ready';
+  c.el._render();
+  const html = c.html();
+  assert.match(html, /^<div class="banner train st-none" style="--tw:9px"><div class="ground g-rail"><\/div><svg class="scene"/);
+  assert.match(html, /<div class="htext"><div class="logo"><svg class="icon /);
+  assert.match(html, /<div class="titles"><div class="trow"><div class="name">Network map<\/div><span class="hpill"[^>]*>[\s\S]*?<\/span><\/div><div class="stats">Trains: 1<\/div><\/div>/);
+  // The train of the scene wears the colour of the first line; the map and its buttons stay below the banner.
+  assert.match(html, /<rect x="0" y="-11" width="46" height="4" fill="#e2001a"\/>/);
+  assert.match(html, /<\/div><div class="map"><tp-city[\s\S]*<div class="zoom">/);
+  assert.doesNotMatch(html.slice(0, html.indexOf('<div class="map">')), /data-action/);
+  // The banner's styles are the departures card's own (same height, ground strip, night colours), not a copy.
+  const css = source.match(/var TRANSPORT_BANNER_STYLES = `([\s\S]*?)`;/)[1];
+  assert.match(css, /\.banner \{ --g: 10px;/);
+  assert.match(css, /height: 90px;/);
+  assert.match(css, /\.banner\.night \{ --sky1: #17233a;/);
+  assert.match(css, /\.g-rail \{/);
+  assert.match(source.match(/var TRANSPORT_MAP_STYLES = `([\s\S]*?)`;/)[1], /\$\{TRANSPORT_BANNER_STYLES\}/);
+  assert.match(source.match(/static _styles\(\) \{\s*return `([\s\S]*?)`;/)[1], /\$\{TRANSPORT_BANNER_STYLES\}/);
+});
+
+test('the banner is night with a dark theme or illustration_theme night, and follows a theme change at once', () => {
+  const day = card();
+  day.el._data = answer();
+  day.el._state = 'ready';
+  day.el._render();
+  assert.doesNotMatch(day.html(), /class="banner train night/);
+  day.el.hass = { language: 'en', locale: { language: 'en' }, themes: { darkMode: true }, callWS: day.el._hass.callWS };
+  assert.match(day.html(), /class="banner train night st-none"/);
+  const forced = card({}, [answer()], { entity: 'sensor.x', illustration_theme: 'night' });
+  forced.el._data = answer();
+  forced.el._state = 'ready';
+  forced.el._render();
+  assert.match(forced.html(), /class="banner train night st-none"/);
+});
+
+test('show_scene false keeps the plain banner without scene or ground; the title stays in the markup (show_title false hides it by the host attribute)', () => {
+  const c = card({}, [answer()], { entity: 'sensor.x', show_scene: false, show_title: false });
+  c.el._data = answer();
+  c.el._state = 'ready';
+  c.el._render();
+  assert.match(c.html(), /^<div class="banner train plain st-none" style="--tw:9px"><div class="htext">/);
+  assert.doesNotMatch(c.html(), /class="scene"|class="ground/);
+  assert.match(c.html(), /class="name">Network map</);
+});
+
+test('the banner stays when there is no map to show: the title and no pill, the message below', () => {
+  const c = card();
+  c.el._state = 'loading';
+  c.el._render();
+  assert.match(c.html(), /^<div class="banner train st-none"/);
+  assert.match(c.html(), /<div class="titles"><div class="trow"><div class="name">Network map<\/div><\/div><\/div>/);
+  assert.match(c.html(), /<div class="msg" role="status"/);
 });
 
 test('text that comes from the network is escaped, a line colour that is not #rrggbb is not used', () => {

@@ -19,6 +19,9 @@ CONF_STOP: Final = "stop"
 CONF_PAUSE: Final = "pause"
 CONF_SCAN_INTERVAL: Final = "scan_interval"
 CONF_MAX_DEPARTURES: Final = "max_departures"
+# An entry of a station of a company that publishes timetable pages: read every page of the company's network, in the
+# background (providers.station_pages), not only the pages of the stations and journeys followed.
+CONF_WHOLE_NETWORK: Final = "whole_network"
 # Bike-share stations and park-and-rides followed with the stop (keys "bike:<id>" / "park:<id>"), on networks that
 # publish them (Provider.has_mobility).
 CONF_MOBILITY: Final = "mobility"
@@ -29,6 +32,9 @@ KIND_MOBILITY: Final = "mobility"
 # companies (provider id and network of each), and the stations (name and stops: network key and stop id).
 KIND_JOURNEY: Final = "journey"
 CONF_COMPANIES: Final = "companies"
+# An entry of a whole network (data `kind`): every line and station of one company or several (the same `companies`),
+# for the map of the network, with no stop of its own.
+KIND_NETWORK: Final = "network"
 CONF_ORIGIN: Final = "origin"
 CONF_DESTINATION: Final = "destination"
 # Their names when they were chosen (sensor names, offline).

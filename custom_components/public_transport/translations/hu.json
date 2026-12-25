@@ -75,12 +75,20 @@
         "description": "Kövesse egy állomás indulásait, vagy egy utat egyik állomásról a másikra az átszállásaival, vállalatok között is.",
         "menu_options": {
           "station": "Indulások egy állomáson",
-          "journey": "Utazás két állomás között"
+          "journey": "Utazás két állomás között",
+          "network_entry": "Teljes hálózat"
         }
       },
       "journey": {
         "title": "Az utazás vállalatai",
         "description": "Válassza ki azokat a vállalatokat, amelyek vonatait az utazás igénybe veheti, a köztük lévő átszállásokkal együtt. Menetrendjüket naponta egyszer tölti le a rendszer, és a Home Assistant tárolja. A (API key) jelölésű ODPT-üzemeltetők az első lépésben megadott ingyenes ODPT-kulcsot kérik; a GTFS-JP hálózatai nem kérnek kulcsot. A fukuokai és a nagojai metró (Subway open data) kulcs nélkül működik: a menetrendjük a két város nyílt adata (CC BY). A Seibu nem tesz közzé nyílt adatokat: az Ön Home Assistant rendszere a hivatalos seibu.ekitan.com webhelyről olvassa a menetrendi oldalait, egyszerre egy oldalt, a háztartás magáncélú használatára. Csak a tervezett időpontok jelennek meg, késések nélkül. Ez az integráció nem áll kapcsolatban a Seibuval. Ugyanez igaz a JR East (timetables.jreast.co.jp), az Osaka Metro (kensaku.osakametro.co.jp) és a kóbei metró (kotsu.city.kobe.lg.jp) esetében: csak a tervezett időpontok, oldalanként olvasva; az integráció egyikükkel sem áll kapcsolatban.",
+        "data": {
+          "companies": "Vállalatok"
+        }
+      },
+      "network_entry": {
+        "title": "A hálózat társaságai",
+        "description": "Válassza ki azokat a társaságokat, amelyek teljes hálózatát követni szeretné: az összes vonaluk és állomásuk, a vonatok térképéhez. Menetrendjüket naponta egyszer tölti le a rendszer, és a Home Assistant tárolja. Az (API key) jelölésű ODPT-üzemeltetőkhöz az első lépésben megadott ingyenes ODPT-kulcs kell; a GTFS-JP hálózatokhoz nem kell kulcs. A menetrendoldalaikról olvasott társaságok (Seibu, JR East, Osaka Metro, a kobei metró) a teljes hálózatukat a háttérben olvassák, 2 másodpercenként egy oldalt: ez órákig tarthat.",
         "data": {
           "companies": "Vállalatok"
         }
@@ -136,7 +144,8 @@
       "cannot_connect": "A hálózat adatai nem érhetők el. Próbálja újra később.",
       "no_station": "A hálózat nem tesz közzé bringaállomást vagy P+R parkolót.",
       "mobility_configured": "A hálózat állomásait már követi: adja hozzá vagy távolítsa el őket a bejegyzés beállításaiban.",
-      "journey_configured": "Ezt az utat már követi ezekkel a vállalatokkal. A visszaút külön utazás."
+      "journey_configured": "Ezt az utat már követi ezekkel a vállalatokkal. A visszaút külön utazás.",
+      "network_configured": "Ezeknek a társaságoknak a teljes hálózatát már követi."
     }
   },
   "options": {
@@ -149,14 +158,16 @@
           "max_departures": "Megőrzött indulások",
           "api_key": "API-kulcs (nem kötelező)",
           "mobility": "Kerékpárállomások és P+R parkolók",
-          "alert_sources": "Riasztási források"
+          "alert_sources": "Riasztási források",
+          "whole_network": "A teljes hálózat olvasása"
         },
         "data_description": {
           "scan_interval": "A hálózat összes megállója egyetlen kéréssel frissül, a megállói közül a legrövidebb időközzel.",
           "max_departures": "A közelgő indulások száma a megálló érzékelőjének attribútumaiban, a kártya ezeket mutatja.",
           "api_key": "Hagyja üresen a nyílt adatos API kulcs nélküli használatához (a kiürített mező törli a kulcsot).",
           "mobility": "A megállóval együtt követve: kerékpárok és szabad dokkolók, szabad helyek. A legközelebbiek elöl; mindegyik saját érzékelőt kap és megjelenik a kártyán.",
-          "alert_sources": "Honnan jönnek ennek a megállónak a riasztásai. A hálózat: maga a hálózat riasztásai (alapértelmezett). Ha semmit sem választ, nincs riasztás. Minden más forrás ezután a saját beállításait kéri."
+          "alert_sources": "Honnan jönnek ennek a megállónak a riasztásai. A hálózat: maga a hálózat riasztásai (alapértelmezett). Ha semmit sem választ, nincs riasztás. Minden más forrás ezután a saját beállításait kéri.",
+          "whole_network": "A hálózat minden állomását beolvassa, nem csak a követetteket: 2 másodpercenként egy oldalt, a háttérben. Egy nagy hálózatnál, például a JR Easténél, ez órákig tarthat. Csak a menetrendoldalaikról olvasott társaságoknál."
         },
         "sections": {
           "pause": {
@@ -208,6 +219,30 @@
           "max_departures": "A következő utazások száma az érzékelő attribútumaiban.",
           "api_key": "Hagyja üresen a nyílt adatos API kulcs nélküli használatához (a kiürített mező törli a kulcsot).",
           "alert_sources": "Honnan jönnek ennek az útnak a riasztásai. A hálózat: a bejárt hálózatok riasztásai (alapértelmezett). Ha semmit sem választ, nincs riasztás. Minden más forrás ezután a saját beállításait kéri."
+        },
+        "sections": {
+          "pause": {
+            "name": "Frissítések szüneteltetése (opcionális)",
+            "data": {
+              "days": "Teljes napok",
+              "start": "Napi szünet kezdete",
+              "end": "Napi szünet vége",
+              "first": "Első nap",
+              "last": "Utolsó nap"
+            }
+          }
+        }
+      },
+      "network_entry": {
+        "title": "Hálózati beállítások",
+        "data": {
+          "scan_interval": "Frissítési időköz",
+          "api_key": "API-kulcs (nem kötelező)",
+          "whole_network": "A teljes hálózat olvasása"
+        },
+        "data_description": {
+          "api_key": "Hagyja üresen a nyílt adatos API kulcs nélküli használatához (a kiürített mező törli a kulcsot).",
+          "whole_network": "A hálózat minden állomását beolvassa, nem csak a követetteket: 2 másodpercenként egy oldalt, a háttérben. Egy nagy hálózatnál, például a JR Easténél, ez órákig tarthat. Csak a menetrendoldalaikról olvasott társaságoknál."
         },
         "sections": {
           "pause": {
@@ -316,6 +351,9 @@
       },
       "journey_arrival": {
         "name": "Érkezés"
+      },
+      "network": {
+        "name": "Állomások"
       }
     },
     "binary_sensor": {

@@ -350,7 +350,7 @@ async def _journey_flow(hass, companies: list[str], *, start: str = "gtfs-jp", k
     assert (result["type"], result["step_id"], result["menu_options"]) == (
         FlowResultType.MENU,
         "scope",
-        ["station", "journey"],
+        ["station", "journey", "network_entry"],
     )
     result = await _step(hass, result, {"next_step_id": "journey"})
     assert result["step_id"] == "journey"
@@ -482,7 +482,7 @@ async def test_the_departures_flow_of_a_network(hass, aioclient_mock) -> None:
     assert (result["type"], result["step_id"], result["menu_options"]) == (
         FlowResultType.MENU,
         "scope",
-        ["station", "journey"],
+        ["station", "journey", "network_entry"],
     )
     result = await _step(hass, result, {"next_step_id": "station"})
     assert result["step_id"] == "operator"

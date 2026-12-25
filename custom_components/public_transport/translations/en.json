@@ -75,12 +75,20 @@
         "description": "Follow the departures at one station, or a journey from one station to another with its changes, even between companies.",
         "menu_options": {
           "station": "Departures at a station",
-          "journey": "A journey between two stations"
+          "journey": "A journey between two stations",
+          "network_entry": "Whole network"
         }
       },
       "journey": {
         "title": "Companies of the journey",
         "description": "Choose the companies whose trains the journey may take, changes between them included. Their timetables are downloaded once a day and kept in Home Assistant. The ODPT operators marked (API key) need the free ODPT key typed on the first step; the GTFS-JP networks need none. The subways of Fukuoka and Nagoya (Subway open data) work without a key: their timetables are the open data of the two cities (CC BY). Seibu has no open data: your Home Assistant reads its timetable pages from the official website seibu.ekitan.com, one page at a time, for the private use of your household. Only the scheduled times are shown, with no delays. This integration is not affiliated with Seibu. The same goes for JR East (timetables.jreast.co.jp), Osaka Metro (kensaku.osakametro.co.jp) and the Kobe subway (kotsu.city.kobe.lg.jp): scheduled times only, read page by page, and this integration is not affiliated with any of them.",
+        "data": {
+          "companies": "Companies"
+        }
+      },
+      "network_entry": {
+        "title": "Companies of the network",
+        "description": "Choose the companies whose whole network to follow: every line and station of each, for the map of the trains. Their timetables are downloaded once a day and kept in Home Assistant. The ODPT operators marked (API key) need the free ODPT key typed on the first step; the GTFS-JP networks need none. Companies read from their timetable pages (Seibu, JR East, Osaka Metro, the Kobe subway) read their whole network in the background, one page every 2 seconds: it can take hours.",
         "data": {
           "companies": "Companies"
         }
@@ -136,7 +144,8 @@
       "cannot_connect": "The network's data cannot be reached. Try again later.",
       "no_station": "The network lists no bike station or park-and-ride.",
       "mobility_configured": "The stations of this network are already followed: add or remove them in the options of that entry.",
-      "journey_configured": "This journey is already followed with these companies. The way back is a journey of its own."
+      "journey_configured": "This journey is already followed with these companies. The way back is a journey of its own.",
+      "network_configured": "The whole network of these companies is already followed."
     }
   },
   "options": {
@@ -149,14 +158,16 @@
           "max_departures": "Departures kept",
           "api_key": "API key (optional)",
           "mobility": "Bike stations and park-and-rides",
-          "alert_sources": "Alert sources"
+          "alert_sources": "Alert sources",
+          "whole_network": "Read the whole network"
         },
         "data_description": {
           "scan_interval": "Every stop of the network is updated in one request, at the shortest interval of its stops.",
           "max_departures": "Number of coming departures in the stop sensor's attributes, shown by the card.",
           "api_key": "Leave empty to use the open data API without a key (an emptied field removes the key).",
           "mobility": "Followed with the stop: bikes and free docks, free spaces. Nearest first; each one gets a sensor and shows on the card.",
-          "alert_sources": "Where this stop's alerts come from. The network: the alerts of the network itself (default). Choosing none gives no alert. Each other source asks for its own settings next."
+          "alert_sources": "Where this stop's alerts come from. The network: the alerts of the network itself (default). Choosing none gives no alert. Each other source asks for its own settings next.",
+          "whole_network": "Reads every station of the network, not only the followed ones: one page every 2 seconds, in the background. For a large network such as JR East this can take hours. Only for companies read from their timetable pages."
         },
         "sections": {
           "pause": {
@@ -208,6 +219,30 @@
           "max_departures": "Number of coming journeys in the sensor's attributes.",
           "api_key": "Leave empty to use the open data API without a key (an emptied field removes the key).",
           "alert_sources": "Where this journey's alerts come from. The network: the alerts of the networks it rides (default). Choosing none gives no alert. Each other source asks for its own settings next."
+        },
+        "sections": {
+          "pause": {
+            "name": "Pause updates (optional)",
+            "data": {
+              "days": "Whole days",
+              "start": "Daily pause starts",
+              "end": "Daily pause ends",
+              "first": "From (inclusive)",
+              "last": "Through (inclusive)"
+            }
+          }
+        }
+      },
+      "network_entry": {
+        "title": "Network options",
+        "data": {
+          "scan_interval": "Update interval",
+          "api_key": "API key (optional)",
+          "whole_network": "Read the whole network"
+        },
+        "data_description": {
+          "api_key": "Leave empty to use the open data API without a key (an emptied field removes the key).",
+          "whole_network": "Reads every station of the network, not only the followed ones: one page every 2 seconds, in the background. For a large network such as JR East this can take hours. Only for companies read from their timetable pages."
         },
         "sections": {
           "pause": {
@@ -316,6 +351,9 @@
       },
       "journey_arrival": {
         "name": "Arrival"
+      },
+      "network": {
+        "name": "Stations"
       }
     },
     "binary_sensor": {

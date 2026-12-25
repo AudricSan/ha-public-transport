@@ -8,6 +8,8 @@
 // The card asks for nothing and draws nothing while it is not on screen, and with prefers-reduced-motion the dots jump
 // every few seconds instead of gliding.
 import { TRANSPORT_ACCENT } from "./header-icon.js";
+import { TRANSPORT_BANNER_STYLES, transportBannerHtml, transportBannerPill, transportFitPill } from "./banner-s-header.js";
+import { transportIsNight, transportSceneSvg } from "./banner-s-illustration.js";
 import { transportEsc, transportFill, transportIcon, transportLang, transportLocale } from "./i18n-helpers.js";
 import { transportMorph } from "./public-transport-card-2.js";
 import { transportCityLoad, transportCityPaths, transportCityTiles } from "./public-transport-city.js";
@@ -90,18 +92,11 @@ var TRANSPORT_MAP_STYLES = `
   :host { --tp-ok: var(--success-color, #43a047); --tp-warn: var(--warning-color, #ffa600); --tp-crit: var(--error-color, #db4437);
           --tp-idle: var(--secondary-text-color, #9e9e9e); --tp-accent: ${TRANSPORT_ACCENT};
           --tp-ground: var(--card-background-color, #fff); --tp-ink: #1c1c1c; --tp-paper: #ffffff; display: block; min-width: 0; }
-  ha-card { overflow: hidden; }
+  ha-card { overflow: hidden; container: tp-card / inline-size; position: relative; }
   .icon { width: 18px; height: 18px; fill: currentColor; flex: none; }
-  .head { display: flex; align-items: center; gap: 10px; padding: 12px 16px 2px; }
-  .head .ic { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; flex: none; color: var(--tp-accent);
-              background: color-mix(in srgb, var(--tp-accent) 16%, transparent); }
-  .head .name { flex: 1; min-width: 0; font-size: 16px; font-weight: 500; color: var(--primary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 12px; font-size: 12px; font-weight: 500; line-height: 18px; white-space: nowrap;
-          background: color-mix(in srgb, var(--c) 15%, transparent); color: color-mix(in srgb, var(--c) 40%, var(--primary-text-color)); }
-  .pill.ok { --c: var(--tp-ok); } .pill.idle { --c: var(--tp-idle); }
-  .pill .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
-  .stats { padding: 0 16px; font-size: 12px; color: var(--secondary-text-color); }
-  .stats.error { color: var(--tp-crit); }
+  ${TRANSPORT_BANNER_STYLES}
+  .body > .stats { padding: 0 16px; font-size: 12px; color: var(--secondary-text-color); }
+  .body > .stats.error { color: var(--tp-crit); }
   .map { position: relative; margin-top: 8px; }
   /* The city is a layer of its own: the dots that move over it do not have it painted again. */
   tp-city { position: absolute; inset: 0; background: var(--tp-ground); }
@@ -204,6 +199,7 @@ export class TransportMapCard extends HTMLElement {
     var next = Object.assign({}, TRANSPORT_MAP_DEFAULTS, config || {});
     var changed = JSON.stringify(next) !== JSON.stringify(this._config);
     this._config = next;
+    this.toggleAttribute?.('hide-title', config?.show_title === false);
     if (changed) {
       // Other stops, entry, lines or scope: what was asked for is not what this card shows any more.
       this._gen++;
@@ -225,7 +221,7 @@ export class TransportMapCard extends HTMLElement {
     if (first) {
       this._render();
       this._sync();
-    } else if (this._lang !== transportLang(hass, this._config)) {
+    } else if (this._lang !== transportLang(hass, this._config) || this._night !== transportIsNight(hass, this._config)) {
       this._render();
     }
   }
@@ -276,6 +272,9 @@ export class TransportMapCard extends HTMLElement {
     }
     if (typeof ResizeObserver === 'function' && !this._ro) {
       this._ro = new ResizeObserver((entries) => {
+        // The pill of the banner is fitted again at every new width, in the next frame.
+        cancelAnimationFrame(this._fitFrame);
+        this._fitFrame = requestAnimationFrame(() => transportFitPill(this));
         var w = Math.round(entries[entries.length - 1].contentRect.width / 8);
         if (w === this._width) return;
         this._width = w;
@@ -284,6 +283,7 @@ export class TransportMapCard extends HTMLElement {
       });
       this._ro.observe(this);
     }
+    document.fonts?.ready?.then(() => transportFitPill(this));
   }
 
   _unwatch() {
@@ -293,6 +293,7 @@ export class TransportMapCard extends HTMLElement {
     this._io = null;
     this._ro?.disconnect();
     this._ro = null;
+    if (this._fitFrame) cancelAnimationFrame(this._fitFrame);
   }
 
   _active() {
@@ -427,6 +428,7 @@ export class TransportMapCard extends HTMLElement {
     var id = (el) => el?.getAttribute?.('data-id') || el?.getAttribute?.('data-station');
     var focused = id(this._root.activeElement);
     transportMorph(body, html);
+    transportFitPill(this);
     this._paintCity(this._drawn);
     if (focused) Array.from(this._root.querySelectorAll('.train, .station')).find((el) => id(el) === focused)?.focus?.({ preventScroll: true });
   }
@@ -451,16 +453,14 @@ export class TransportMapCard extends HTMLElement {
 
   _html(t) {
     var title = this._config.title || t.map_title;
-    var head = (pill) => `<div class="head"><span class="ic">${transportIcon('train')}</span><div class="name">${transportEsc(title)}</div>${pill}</div>`;
     var message = this._message(t);
     if (message) {
       var retry = this._state === 'error' ? `<br><button class="retry" type="button" data-action="retry">${transportEsc(t.map_retry)}</button>` : '';
-      return `${head('')}<div class="msg" role="status"${this._state === 'loading' ? ' aria-busy="true"' : ''}>${transportEsc(message)}${retry}</div>`;
+      return `${this._banner(title, '', '')}<div class="msg" role="status"${this._state === 'loading' ? ' aria-busy="true"' : ''}>${transportEsc(message)}${retry}</div>`;
     }
     var d = this._data;
     // Real time when the network's feed answered and a train shown has its update; else the timetable alone.
     var live = d.realtime && (!d.trains.length || d.trains.some((tr) => tr.realtime));
-    var pill = `<span class="pill ${live ? 'ok' : 'idle'}"><span class="dot"></span>${transportEsc(live ? t.realtime : t.timetable)}</span>`;
     this._lines = transportMapBy(d.lines, 'id');
     this._rows = Object.fromEntries(d.lines.map((l, i) => [l.id, i]));
     this._hues = transportPlanColors(d.lines);
@@ -478,9 +478,26 @@ export class TransportMapCard extends HTMLElement {
     var tools = `<div class="zoom">${button('in', '+', t.map_zoom_in)}${button('out', '−', t.map_zoom_out, !this._view)}${button('whole', '⤢', t.map_whole, !this._view)}</div>` +
       (this._city ? '<div class="credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a></div>' : '');
     var empty = this._state === 'none' ? `<div class="stats">${transportEsc(t.map_no_train)}</div>` : '';
-    return head(pill) + `<div class="stats${this._error ? ' error' : ''}">${transportEsc(this._error ? t.map_error : stats.join(' · '))}</div>${empty}` +
+    var banner = this._banner(title, live ? 'ontime' : 'none', this._error ? t.map_error : stats.join(' · '), this._error, live ? t.realtime : t.timetable);
+    return banner + empty +
       `<div class="map"><tp-city aria-hidden="true"></tp-city>${svg}${tools}</div><div class="detail"><div role="status" aria-live="polite" data-detail>${this._detail(t, now)}</div><div data-times>${this._timesList(t, now)}</div></div>` +
       `<p class="note">${transportEsc(t.map_estimated)}</p>`;
+  }
+
+  // The banner of the other cards: the train icon, the title with its status pill (real time or timetable), the summary
+  // line and a rail scene whose train takes the colour of the first line. The buttons stay on the map. No pill while
+  // there is nothing to tell (loading, absent ...).
+  _banner(title, status, line, error, label) {
+    var c = this._config;
+    var night = (this._night = transportIsNight(this._hass, c));
+    var color = (this._data?.lines?.length && this._colors?.[0]) || TRANSPORT_ACCENT;
+    var live = status === 'ontime';
+    var scene = c.show_scene !== false && c.illustration !== false
+      ? transportSceneSvg('train', this._data?.trains?.length ? 'waiting' : 'empty', color, transportMapInk(color), transportMapShort(this._data?.lines?.[0]?.name || ''), live, '', status || 'none', 0)
+      : '';
+    var text = `<div class="trow"><div class="name">${transportEsc(title)}</div>${label ? transportBannerPill(label) : ''}</div>` +
+      (line ? `<div class="stats${error ? ' error' : ''}">${transportEsc(line)}</div>` : '');
+    return transportBannerHtml({ kind: 'train', night: night, scene: scene, ground: 'rail', status: status || 'none', tw: 9, icon: `<div class="logo">${transportIcon('train')}</div>`, text: text, tools: '' });
   }
 
   // The drawing of the network in the view shown: the tracks, the stops, the signs of the lines and the names. Keeps the

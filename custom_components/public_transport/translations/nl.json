@@ -75,12 +75,20 @@
         "description": "Volg de vertrektijden op een station, of een reis van het ene station naar het andere met zijn overstappen, ook tussen vervoerders.",
         "menu_options": {
           "station": "Vertrektijden op een station",
-          "journey": "Een reis tussen twee stations"
+          "journey": "Een reis tussen twee stations",
+          "network_entry": "Heel netwerk"
         }
       },
       "journey": {
         "title": "Vervoerders van de reis",
         "description": "Kies de vervoerders waarvan de reis de treinen mag nemen, inclusief overstappen daartussen. Hun dienstregelingen worden eenmaal per dag gedownload en bewaard in Home Assistant. De ODPT-exploitanten met (API key) hebben de gratis ODPT-sleutel uit de eerste stap nodig; de GTFS-JP-netwerken hebben er geen nodig. De metro's van Fukuoka en Nagoya (Subway open data) werken zonder sleutel: hun dienstregelingen zijn de open data van beide steden (CC BY). Seibu heeft geen open data: je Home Assistant leest de dienstregelingspagina's van de officiële website seibu.ekitan.com, één pagina tegelijk, voor privégebruik van je huishouden. Alleen de geplande tijden worden getoond, zonder vertragingen. Deze integratie is niet verbonden met Seibu. Hetzelfde geldt voor JR East (timetables.jreast.co.jp), Osaka Metro (kensaku.osakametro.co.jp) en de metro van Kobe (kotsu.city.kobe.lg.jp): alleen geplande tijden, pagina voor pagina gelezen; deze integratie is met geen van hen verbonden.",
+        "data": {
+          "companies": "Vervoerders"
+        }
+      },
+      "network_entry": {
+        "title": "Maatschappijen van het netwerk",
+        "description": "Kies de maatschappijen waarvan je het hele netwerk wilt volgen: al hun lijnen en stations, voor de kaart van de treinen. Hun dienstregelingen worden eenmaal per dag gedownload en bewaard in Home Assistant. De ODPT-exploitanten met (API key) hebben de gratis ODPT-sleutel uit de eerste stap nodig; de GTFS-JP-netwerken hebben er geen nodig. Maatschappijen die uit hun dienstregelingspagina's worden gelezen (Seibu, JR East, Osaka Metro, de metro van Kobe) lezen hun hele netwerk op de achtergrond, één pagina per 2 seconden: dat kan uren duren.",
         "data": {
           "companies": "Vervoerders"
         }
@@ -136,7 +144,8 @@
       "cannot_connect": "De gegevens van het net zijn niet bereikbaar. Probeer het later opnieuw.",
       "no_station": "Het netwerk publiceert geen fietsstation of P+R-terrein.",
       "mobility_configured": "De stations van dit netwerk worden al gevolgd: voeg ze toe of verwijder ze in de opties van die invoer.",
-      "journey_configured": "Deze reis wordt al gevolgd met deze vervoerders. De terugreis is een aparte reis."
+      "journey_configured": "Deze reis wordt al gevolgd met deze vervoerders. De terugreis is een aparte reis.",
+      "network_configured": "Het hele netwerk van deze maatschappijen wordt al gevolgd."
     }
   },
   "options": {
@@ -149,14 +158,16 @@
           "max_departures": "Bewaarde vertrekken",
           "api_key": "API-sleutel (optioneel)",
           "mobility": "Fietsstations en P+R-terreinen",
-          "alert_sources": "Bronnen van meldingen"
+          "alert_sources": "Bronnen van meldingen",
+          "whole_network": "Het hele netwerk lezen"
         },
         "data_description": {
           "scan_interval": "Alle haltes van het netwerk worden in één verzoek bijgewerkt, met het kortste interval van de haltes.",
           "max_departures": "Aantal komende vertrekken in de attributen van de haltesensor, getoond door de kaart.",
           "api_key": "Laat leeg om de open-data-API zonder sleutel te gebruiken (een leeggemaakt veld verwijdert de sleutel).",
           "mobility": "Gevolgd met de halte: fietsen en vrije plaatsen, vrije parkeerplaatsen. Dichtstbijzijnde eerst; elk krijgt een sensor en staat op de kaart.",
-          "alert_sources": "Waar de meldingen van deze halte vandaan komen. Het net: de meldingen van het net zelf (standaard). Niets kiezen geeft geen meldingen. Elke andere bron vraagt daarna om haar eigen instellingen."
+          "alert_sources": "Waar de meldingen van deze halte vandaan komen. Het net: de meldingen van het net zelf (standaard). Niets kiezen geeft geen meldingen. Elke andere bron vraagt daarna om haar eigen instellingen.",
+          "whole_network": "Leest alle stations van het netwerk, niet alleen de gevolgde: één pagina per 2 seconden, op de achtergrond. Bij een groot netwerk zoals JR East kan dat uren duren. Alleen voor bedrijven die uit hun dienstregelingspagina's worden gelezen."
         },
         "sections": {
           "pause": {
@@ -208,6 +219,30 @@
           "max_departures": "Aantal komende reizen in de attributen van de sensor.",
           "api_key": "Laat leeg om de open-data-API zonder sleutel te gebruiken (een leeggemaakt veld verwijdert de sleutel).",
           "alert_sources": "Waar de meldingen van deze reis vandaan komen. Het net: de meldingen van de netten waarop de reis rijdt (standaard). Niets kiezen geeft geen meldingen. Elke andere bron vraagt daarna om haar eigen instellingen."
+        },
+        "sections": {
+          "pause": {
+            "name": "Updates pauzeren (optioneel)",
+            "data": {
+              "days": "Hele dagen",
+              "start": "Begin dagelijkse pauze",
+              "end": "Einde dagelijkse pauze",
+              "first": "Vanaf (inclusief)",
+              "last": "Tot en met"
+            }
+          }
+        }
+      },
+      "network_entry": {
+        "title": "Netwerkopties",
+        "data": {
+          "scan_interval": "Update-interval",
+          "api_key": "API-sleutel (optioneel)",
+          "whole_network": "Het hele netwerk lezen"
+        },
+        "data_description": {
+          "api_key": "Laat leeg om de open-data-API zonder sleutel te gebruiken (een leeggemaakt veld verwijdert de sleutel).",
+          "whole_network": "Leest alle stations van het netwerk, niet alleen de gevolgde: één pagina per 2 seconden, op de achtergrond. Bij een groot netwerk zoals JR East kan dat uren duren. Alleen voor bedrijven die uit hun dienstregelingspagina's worden gelezen."
         },
         "sections": {
           "pause": {
@@ -316,6 +351,9 @@
       },
       "journey_arrival": {
         "name": "Aankomst"
+      },
+      "network": {
+        "name": "Stations"
       }
     },
     "binary_sensor": {

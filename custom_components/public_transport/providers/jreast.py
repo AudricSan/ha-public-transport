@@ -106,6 +106,8 @@ TYPES_EN = {
     "あさま": "Asama",
     "はくたか": "Hakutaka",
 }
+# The destinations that are no station (the pages' own words) with an English name: the loop of the Yamanote line.
+DESTINATIONS_EN = {"環状運転": "Loop"}
 # A line the pages call by another name than the list of lines does.
 ALIASES = {"中央線": "中央本線"}
 # The trains whose pages are asked for, by folder of pages and scope of a journey: when, and which (kept in
@@ -177,7 +179,8 @@ def parse_timetable(text: str) -> tuple[str, list[list[Any]]] | None:
     if len(parts) < 3:
         return None
     rows: list[list[Any]] = [["tt", parts[1], parts[2], _legend(text)]]
-    expected = text.count('class="timetable_time"')
+    # An hour with no departure holds an empty `timetable_time` (no data-train): it is no departure.
+    expected = text.count('class="timetable_time" data-train=')
     for hour, block in _HOUR.findall(text):
         for kind, destination, marks, item in _ITEM.findall(block):
             minute, number = _MINUTE.search(item), _NUMBER.search(item)
@@ -439,6 +442,21 @@ class JrEastProvider(StationPagesProvider):
                 }
         return pages | self._trains(usable, pages)
 
+    def _network_pages(self, usable: Mapping[Page, PageData]) -> set[Page]:
+        """The whole network: the index of every station and, for each index read, the pages of its lines and
+        directions for each kind of day (no page of a train)."""
+        pages = {Page(station.id, LIST) for station in STATIONS}
+        for station in STATIONS:
+            pages |= {Page(station.id + row[0], day) for row in self._rows(usable, station.id) for day in row[3]}
+        return pages
+
+    def _station_of(self, page: Page) -> str:
+        return page.code[:4]
+
+    def _rank(self, page: Page) -> int:
+        # Every index before the timetables: the indexes tell which timetables there are.
+        return 0 if page.direction == LIST else 1
+
     # ── The pages of trains ────────────────────────────────────────────────────────────────────────────────────────
     def _trains(self, usable: Mapping[Page, PageData], pages: set[Page]) -> set[Page]:
         """The pages of the trains of the journey that need one, once the timetable pages are read: those that end at a
@@ -603,7 +621,7 @@ class JrEastProvider(StationPagesProvider):
                     items.append(Call(ends[0], minute * 60, minute * 60, board=False))
         end = _BY_NAME.get(train.destination, [None])[0] if len(_BY_NAME.get(train.destination, ())) == 1 else None
         english = TYPES_EN.get(train.kind, train.kind)
-        place = end.en if end is not None and end.en else train.destination
+        place = end.en if end is not None and end.en else DESTINATIONS_EN.get(train.destination, train.destination)
         plain = train.kind == "普通"
         return PageTrip(
             id=ident,

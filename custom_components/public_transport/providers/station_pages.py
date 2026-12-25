@@ -11,6 +11,10 @@ subclass that knows its address, its stations and lines, how to read a page and 
   stations on the possible ways from the departure to the arrival, in the direction of the way, changes included
   (computed from the map of the lines alone, with no request). A journey with another company's network may change
   at any station a walk away from it (`journey_scope`).
+- With the option "whole network" (`whole_network`, set by the entries) every page of the company's network is read
+  too, after those that are needed and in the background: at most `NETWORK_PAGES_PER_SYNC` of them each time the
+  timetable is asked for, the stations nearest to the followed ones first, and renewed when old. A page of the network
+  not read yet is not an error, and the zip is made again for them at most every `NETWORK_REBUILD_EVERY`.
 - The pages are kept on disk (`<slug>.pages/`), shared by every entry of the company: the zip is made from all of them,
   a page already read is not read again before `PAGE_TTL`, and one is renewed a few at a time, not all at once.
 - One request at a time per site, at least `request_interval` seconds apart, whatever the entries. An answer 403 or 429
@@ -48,6 +52,11 @@ PAGE_TIMEOUT = aiohttp.ClientTimeout(total=30)
 PAGE_TTL = timedelta(days=7)
 PAGE_MAX_AGE = timedelta(days=30)
 RENEW_PER_SYNC = 4
+# With the whole network read: the pages of it read (or renewed) at most at each reading (about two minutes at 2 s a
+# page, so that the departures asked for never wait for hours), and the time between two makings of the zip while only
+# such pages changed (a page that is needed makes it at once).
+NETWORK_PAGES_PER_SYNC = 60
+NETWORK_REBUILD_EVERY = timedelta(minutes=15)
 # A site that refused (HTTP 403 or 429) is left alone this long, or as long as it asks for.
 BLOCK_TIME = timedelta(hours=24)
 # A page of an older revision than another one is out of date when it was read this long before it, or more. Read since
@@ -378,6 +387,9 @@ class StationPagesProvider(JapanProvider):
         # The pages of the journey planned (`journey_scope`): the followed stations' are `_followed`'s.
         self._journey_pages: frozenset[Page] = frozenset()
         self._warned_until = 0.0
+        # Whether the pages of the whole network are read, besides the needed ones (set by the entries' option).
+        self.whole_network = False
+        self._costs: tuple[frozenset[str], dict[str, int]] = (frozenset(), {})
 
     @property
     def attribution(self) -> str:
@@ -439,6 +451,36 @@ class StationPagesProvider(JapanProvider):
     def _needed(self) -> set[Page]:
         return self.line_map.pages_of(self._followed) | set(self._journey_pages)
 
+    # ── The pages of the whole network ─────────────────────────────────────────────────────────────────────────────
+    def _network_pages(self, usable: Mapping[Page, PageData]) -> set[Page]:
+        """Every page of the company's network that can be known (the map's, or what the indexes read show)."""
+        return self.line_map.pages_of(station.id for station in self.stations)
+
+    def _station_of(self, page: Page) -> str:
+        info = self.line_map.info.get(page)
+        return info.station if info else page.code
+
+    def _rank(self, page: Page) -> int:
+        """The order of the kinds of page of the network (the lowest first)."""
+        return 0
+
+    def _network_todo(self, store: _Store, now: float) -> list[Page]:
+        """The pages of the network to read now, in order: those with no usable version (the indexes first, then the
+        stations nearest to the followed ones), else, none being left to read, the old ones, the oldest first. The
+        needed pages are not of the network, and a page that failed lately waits."""
+        if not self.whole_network or store.blocked_until > now:
+            return []
+        usable = store.usable(now)
+        pages = [p for p in self._network_pages(usable) - self._needed() if self._may_retry(store, p)]
+        if self._costs[0] != self._followed:
+            self._costs = (self._followed, self.line_map.reach(self._followed))
+        costs, far = self._costs[1], 1 << 20
+        missing = [p for p in pages if p not in usable]
+        if missing:
+            return sorted(missing, key=lambda p: (self._rank(p), costs.get(self._station_of(p), far), p))
+        old = [p for p in pages if now - usable[p].at >= PAGE_TTL.total_seconds()]
+        return sorted(old, key=lambda p: (usable[p].at, p))
+
     # ── Reading the pages ──────────────────────────────────────────────────────────────────────────────────────────
     def _store(self) -> _Store:
         base = self.cache_dir or Path(".")
@@ -489,6 +531,7 @@ class StationPagesProvider(JapanProvider):
             not built
             or self._unread(store, now)
             or (refresh and self._renewable(store, now))
+            or self._network_todo(store, now)
             or meta.get("signature") != self._signature(store, now)
         ):
             try:
@@ -523,15 +566,12 @@ class StationPagesProvider(JapanProvider):
         # The zip is made again only when a page changed (its time stamp, for the journeys, tells a new file).
         if (
             meta.get("url") != self.feed.gtfs_url
-            or meta.get("signature") != signature
             or not await self._executor(path.exists)
+            or (meta.get("signature") != signature and self._rebuild_due(store, meta, now))
         ):
             await self._executor(self._write_zip, path, store, now)
-        await self._executor(
-            _write_json,
-            meta_path,
-            {"url": self.feed.gtfs_url, "fetched": now, "signature": signature},
-        )
+            meta = {"signature": signature, "built": now, "month": self._month_of(now)}
+        await self._executor(_write_json, meta_path, {**meta, "url": self.feed.gtfs_url, "fetched": now})
         usable = store.usable(now)
         missing = [page for page in sorted(self._needed()) if page not in usable]
         if problem is None and missing:
@@ -543,17 +583,33 @@ class StationPagesProvider(JapanProvider):
         if problem is not None:
             raise problem
 
+    def _rebuild_due(self, store: _Store, meta: dict[str, Any], now: float) -> bool:
+        """Whether the zip, out of date, is made again now: always, but while the whole network is read, when only
+        pages of the network changed: then every `NETWORK_REBUILD_EVERY` (a page that is needed, or a new month, makes
+        it at once)."""
+        built = float(meta.get("built") or 0)
+        if not self.whole_network or now - built >= NETWORK_REBUILD_EVERY.total_seconds():
+            return True
+        usable = store.usable(now)
+        return meta.get("month") != self._month_of(now) or any(
+            page in usable and usable[page].at > built for page in self._needed()
+        )
+
+    @staticmethod
+    def _month_of(now: float) -> int:
+        return datetime.fromtimestamp(now).date().toordinal() // REBUILD_AFTER.days
+
     def _signature(self, store: _Store, now: float) -> str:
         """What the zip is made from: the pages usable (each with its time of reading), the month of its calendar."""
         usable = store.usable(now)
-        month = datetime.fromtimestamp(now).date().toordinal() // REBUILD_AFTER.days
+        month = self._month_of(now)
         parts = [[p.code, p.direction, d.at, d.revision] for p, d in sorted(usable.items())]
         return hashlib.sha256(json.dumps([BUILD_VERSION, month, parts]).encode()).hexdigest()
 
     async def _read(self, store: _Store, renew: bool) -> None:
         """Read the pages that are missing, and with `renew` a few of those that are old, one at a time. What a page
         read shows can make other pages needed (a company's index of its pages): the pages needed are asked again
-        until nothing is left to read."""
+        until nothing is left to read. Then, with the whole network read, some of its pages (`_read_network`)."""
         failures, tried = 0, set[Page]()
         while True:
             now = _wall()
@@ -563,24 +619,48 @@ class StationPagesProvider(JapanProvider):
                 if page not in tried
             ]
             if not todo:
-                return
+                break
             tried.update(todo)
             for page in todo:
-                try:
-                    await self._read_page(store, page)
-                except ProviderRateLimitError:
-                    raise
-                except ProviderError as err:
-                    _FAILED[store.folder, page] = _clock()
-                    failures += 1
-                    _LOGGER.warning("%s", err)
-                    if failures >= MAX_FAILURES:
-                        raise ProviderError(
-                            f"{self.network_name}: reading stopped after {failures} pages failed"
-                        ) from err
-                else:
+                if await self._read_one(store, page):
                     failures = 0
-                    _FAILED.pop((store.folder, page), None)
+                    continue
+                failures += 1
+                if failures >= MAX_FAILURES:
+                    raise ProviderError(f"{self.network_name}: reading stopped after {failures} pages failed")
+        await self._read_network(store, tried)
+
+    async def _read_network(self, store: _Store, tried: set[Page]) -> None:
+        """The pages of the whole network (when asked for): at most `NETWORK_PAGES_PER_SYNC`, asked again after each
+        batch since an index read shows more pages. A page not read is no error: the next reading goes on."""
+        budget, failures = NETWORK_PAGES_PER_SYNC, 0
+        while budget > 0:
+            todo = [page for page in self._network_todo(store, _wall()) if page not in tried][:budget]
+            if not todo:
+                return
+            for page in todo:
+                tried.add(page)
+                budget -= 1
+                if await self._read_one(store, page):
+                    failures = 0
+                    continue
+                failures += 1
+                if failures >= MAX_FAILURES:
+                    return
+
+    async def _read_one(self, store: _Store, page: Page) -> bool:
+        """Read a page: whether it could be (a refusal of the site is raised; a page that failed is told and is not
+        asked for again for `RETRY_FAILED` seconds)."""
+        try:
+            await self._read_page(store, page)
+        except ProviderRateLimitError:
+            raise
+        except ProviderError as err:
+            _FAILED[store.folder, page] = _clock()
+            _LOGGER.warning("%s", err)
+            return False
+        _FAILED.pop((store.folder, page), None)
+        return True
 
     async def _read_page(self, store: _Store, page: Page) -> None:
         text = await self._fetch(store, self.page_url(page))

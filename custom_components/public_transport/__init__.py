@@ -43,15 +43,17 @@ from .const import (
     CONF_STOP_CITY,
     CONF_STOP_ID,
     CONF_STOP_NAME,
+    CONF_WHOLE_NETWORK,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     FRONTEND_URL,
     KIND_JOURNEY,
     KIND_MOBILITY,
+    KIND_NETWORK,
     LOGOS_DIR,
     SERVICE_REFRESH,
 )
-from .coordinator import JourneyCoordinator, NetworkCoordinator, PublicTransportConfigEntry, paused
+from .coordinator import JourneyCoordinator, NetworkCoordinator, NetworkGroup, PublicTransportConfigEntry, paused
 from .journeys import Place
 from .providers import GtfsProvider, ProviderError, Stop, create_provider
 from .providers.base import tidy_name
@@ -75,6 +77,12 @@ def is_journey_entry(entry: PublicTransportConfigEntry) -> bool:
     """An entry of a journey from a station to another, over the networks of several companies: no stop, and no
     network of its own (its companies' networks are in its data, never under `network`)."""
     return entry.data.get(CONF_KIND) == KIND_JOURNEY
+
+
+def is_network_entry(entry: PublicTransportConfigEntry) -> bool:
+    """An entry of a whole network: every line and station of one company or several, with no stop. Like a journey it
+    has its companies in its data (never under `network`), but it joins the shared coordinator of each of them."""
+    return entry.data.get(CONF_KIND) == KIND_NETWORK
 
 
 def entry_place(entry: PublicTransportConfigEntry, key: str) -> Place:
@@ -119,15 +127,24 @@ def entry_api_key(entry: PublicTransportConfigEntry) -> str | None:
     return entry.options.get(CONF_API_KEY, entry.data.get(CONF_API_KEY)) or None
 
 
-def _network_api_key(hass: HomeAssistant, entry: PublicTransportConfigEntry) -> str | None:
-    """The key of this stop, else the key of another stop of the same network: one key serves the network.
+def _entry_keys(entry: PublicTransportConfigEntry) -> set[str]:
+    """The networks whose coordinator an entry joins: its own (a stop, or stations), those of its companies (a whole
+    network), none for a journey (which has no provider of its own and never joins a network's coordinator)."""
+    if is_network_entry(entry):
+        return _company_keys(entry)
+    if is_journey_entry(entry) or not entry.data.get(CONF_PROVIDER):
+        return set()
+    return {network_key(entry.data)}
 
-    A journey entry has no provider of its own (`CONF_PROVIDER`): it is never another stop of a network."""
-    key = network_key(entry.data)
+
+def _network_api_key(hass: HomeAssistant, entry: PublicTransportConfigEntry, key: str | None = None) -> str | None:
+    """The key of this entry, else the key of another entry of the same network: one key serves the network.
+
+    `key` is the network asked for (an entry of a whole network has one for each of its companies). A journey entry has
+    no provider of its own (`CONF_PROVIDER`): it is never another entry of a network."""
+    key = key or network_key(entry.data)
     others = [
-        e
-        for e in hass.config_entries.async_entries(DOMAIN)
-        if e.entry_id != entry.entry_id and e.data.get(CONF_PROVIDER) and network_key(e.data) == key
+        e for e in hass.config_entries.async_entries(DOMAIN) if e.entry_id != entry.entry_id and key in _entry_keys(e)
     ]
     return next((key for key in map(entry_api_key, [entry, *others]) if key), None)
 
@@ -277,9 +294,63 @@ async def _async_setup_journey(hass: HomeAssistant, entry: PublicTransportConfig
     return True
 
 
+async def _async_setup_network(hass: HomeAssistant, entry: PublicTransportConfigEntry) -> bool:
+    """A whole network: the shared coordinator of each company (the one a stop of that company uses, so that the two
+    share the timetable and the polling), whose timetable is kept loaded and, for a company read page by page, read
+    on."""
+    coordinators: dict[str, NetworkCoordinator] = hass.data.setdefault(DOMAIN, {})
+    group: dict[str, NetworkCoordinator] = {}
+    created: list[str] = []
+    for company in entry.data[CONF_COMPANIES]:
+        key = network_key({CONF_PROVIDER: company[CONF_PROVIDER], CONF_NETWORK: company[CONF_NETWORK]})
+        if key in group:
+            continue
+        api_key = _network_api_key(hass, entry, key)
+        coordinator = coordinators.get(key)
+        if coordinator is None:
+            try:
+                provider = create_provider(
+                    company[CONF_PROVIDER],
+                    async_get_clientsession(hass),
+                    api_key,
+                    **provider_options(hass, company[CONF_NETWORK]),
+                )
+                if not isinstance(provider, GtfsProvider):
+                    raise ProviderError(f"{provider.network_name} cannot be used for a whole network")
+            except ProviderError as err:
+                # The coordinators made for the companies before this one are dropped: no entry joined them.
+                for name in created:
+                    coordinators.pop(name, None)
+                raise ConfigEntryNotReady(str(err)) from err
+            coordinator = coordinators[key] = NetworkCoordinator(hass, provider)
+            coordinator.logo = await hass.async_add_executor_job(_logo_url, provider.key)
+            created.append(key)
+        else:
+            # A key changed or removed in the options of one entry applies to the whole network.
+            coordinator.provider.api_key = api_key
+        group[key] = coordinator
+    interval = int(entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL))
+    for coordinator in group.values():
+        coordinator.add_network(entry.entry_id, interval)
+        coordinator.set_whole_network(entry.entry_id, bool(entry.options.get(CONF_WHOLE_NETWORK, True)))
+        coordinator.set_pause(entry.entry_id, entry.options.get(CONF_PAUSE, {}))
+    entry.runtime_data = NetworkGroup(list(group.values()))
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    for key, coordinator in group.items():
+        # The first fetch is the timetable, as for the first stop of a network (and as late: see `async_setup_entry`).
+        if coordinator.missing_stops() and not _starting_stops(hass, entry, key):
+            coordinator.async_fetch_new_stops()
+        elif not hass.is_running:
+            entry.async_on_unload(async_at_started(hass, _fetch_new_stops(coordinator)))
+    entry.async_on_unload(entry.add_update_listener(_async_reload))
+    return True
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: PublicTransportConfigEntry) -> bool:
     if is_journey_entry(entry):
         return await _async_setup_journey(hass, entry)
+    if is_network_entry(entry):
+        return await _async_setup_network(hass, entry)
     coordinators: dict[str, NetworkCoordinator] = hass.data.setdefault(DOMAIN, {})
     key = network_key(entry.data)
     api_key = _network_api_key(hass, entry)
@@ -306,6 +377,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: PublicTransportConfigEnt
         coordinator.add_mobility(entry.entry_id, interval, mobility)
     else:
         coordinator.add_stop(entry.entry_id, entry_stop(entry), interval, mobility)
+        coordinator.set_whole_network(entry.entry_id, bool(entry.options.get(CONF_WHOLE_NETWORK)))
     coordinator.set_pause(entry.entry_id, entry.options.get(CONF_PAUSE, {}))
     entry.runtime_data = coordinator
     if not is_mobility_entry(entry):
@@ -340,12 +412,12 @@ async def async_unload_entry(hass: HomeAssistant, entry: PublicTransportConfigEn
 
 
 def _company_keys(entry: PublicTransportConfigEntry) -> set[str]:
-    """The network keys of a journey entry's companies (the provider's id and the network's)."""
+    """The network keys of the companies of a journey or whole network entry (the provider's id and the network's)."""
     return {f"{company[CONF_PROVIDER]}:{company[CONF_NETWORK]['id']}" for company in entry.data[CONF_COMPANIES]}
 
 
 def _starting_stops(hass: HomeAssistant, entry: PublicTransportConfigEntry, key: str) -> bool:
-    """Whether, during Home Assistant's start, another stop of this network has still to join its coordinator."""
+    """Whether, during Home Assistant's start, another entry of this network has still to join its coordinator."""
     if hass.is_running:
         return False
     starting: set[str] = hass.data.get(STARTING_STOPS, set())
@@ -355,8 +427,7 @@ def _starting_stops(hass: HomeAssistant, entry: PublicTransportConfigEntry, key:
         and other.entry_id != entry.entry_id
         and other.entry_id not in joined
         # A journey has no provider of its own: it never joins a network's coordinator.
-        and other.data.get(CONF_PROVIDER)
-        and network_key(other.data) == key
+        and key in _entry_keys(other)
         for other in hass.config_entries.async_entries(DOMAIN)
     )
 
@@ -370,13 +441,14 @@ def _fetch_new_stops(coordinator: NetworkCoordinator) -> Callable[[HomeAssistant
 
 
 def _release(hass: HomeAssistant, entry: PublicTransportConfigEntry) -> None:
-    """Take the entry's stop out of its network coordinator, and drop the coordinator once no stop is left."""
+    """Take the entry (its stop, or its companies) out of its network coordinators, and drop each coordinator once no
+    entry is left."""
     coordinators: dict[str, NetworkCoordinator] = hass.data.get(DOMAIN, {})
-    key = network_key(entry.data)
-    coordinator = coordinators.get(key)
-    if coordinator is not None and coordinator.remove_stop(entry.entry_id):
-        coordinators.pop(key)
-        hass.async_create_task(coordinator.async_shutdown(), f"{DOMAIN}_shutdown")
+    for key in sorted(_entry_keys(entry)):
+        coordinator = coordinators.get(key)
+        if coordinator is not None and coordinator.remove_stop(entry.entry_id):
+            coordinators.pop(key)
+            hass.async_create_task(coordinator.async_shutdown(), f"{DOMAIN}_shutdown")
 
 
 def _logo_url(key: str) -> str | None:
@@ -398,4 +470,9 @@ def _coordinators(hass: HomeAssistant, entry_id: str | None) -> list[NetworkCoor
         entries = [e for e in entries if e.entry_id == entry_id]
     if not entries:
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_stop")
-    return list({id(e.runtime_data): e.runtime_data for e in entries}.values())
+    found: dict[int, NetworkCoordinator | JourneyCoordinator] = {}
+    for entry in entries:
+        # An entry of a whole network holds the coordinator of each of its companies.
+        held = entry.runtime_data.coordinators if isinstance(entry.runtime_data, NetworkGroup) else [entry.runtime_data]
+        found.update({id(coordinator): coordinator for coordinator in held})
+    return list(found.values())

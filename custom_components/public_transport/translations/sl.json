@@ -75,12 +75,20 @@
         "description": "Sledite odhodom z ene postaje ali potovanju z ene postaje na drugo s prestopi, tudi med prevozniki.",
         "menu_options": {
           "station": "Odhodi s postaje",
-          "journey": "Potovanje med dvema postajama"
+          "journey": "Potovanje med dvema postajama",
+          "network_entry": "Celotno omrežje"
         }
       },
       "journey": {
         "title": "Prevozniki potovanja",
         "description": "Izberite prevoznike, katerih vlake lahko potovanje uporabi, vključno s prestopi med njimi. Njihovi vozni redi se prenesejo enkrat na dan in shranijo v Home Assistant. Prevozniki ODPT z oznako (API key) zahtevajo brezplačni ključ ODPT, vnesen v prvem koraku; omrežja GTFS-JP ne zahtevajo nobenega. Podzemni železnici v Fukuoki in Nagoji (Subway open data) delujeta brez ključa: njuna voznega reda sta odprti podatki obeh mest (CC BY). Seibu nima odprtih podatkov: vaš Home Assistant bere njene strani z vozni redi z uradne spletne strani seibu.ekitan.com, eno za drugo, za zasebno uporabo vašega gospodinjstva. Prikazani so samo načrtovani časi, brez zamud. Ta integracija ni povezana s podjetjem Seibu. Enako velja za JR East (timetables.jreast.co.jp), Osaka Metro (kensaku.osakametro.co.jp) in podzemno železnico v Kobeju (kotsu.city.kobe.lg.jp): samo načrtovani časi, brani stran za stranjo; ta integracija ni povezana z nobenim od njih.",
+        "data": {
+          "companies": "Prevozniki"
+        }
+      },
+      "network_entry": {
+        "title": "Družbe omrežja",
+        "description": "Izberite družbe, katerih celotno omrežje želite spremljati: vse njihove proge in postaje, za zemljevid vlakov. Njihovi vozni redi se prenesejo enkrat na dan in shranijo v Home Assistant. Operaterji ODPT z oznako (API key) potrebujejo brezplačni ključ ODPT, vnesen v prvem koraku; omrežja GTFS-JP ključa ne potrebujejo. Družbe, ki se berejo s strani z vozni redi (Seibu, JR East, Osaka Metro, podzemna železnica v Kobeju), preberejo vse svoje omrežje v ozadju, po eno stran na 2 sekundi: to lahko traja ure.",
         "data": {
           "companies": "Prevozniki"
         }
@@ -136,7 +144,8 @@
       "cannot_connect": "Podatki omrežja niso dosegljivi. Poskusite znova pozneje.",
       "no_station": "Omrežje ne objavlja nobene postaje koles ali parkirišča P+R.",
       "mobility_configured": "Postaje tega omrežja se že spremljajo: dodajte ali odstranite jih v možnostih tega vnosa.",
-      "journey_configured": "To potovanje se že spremlja s temi prevozniki. Povratek je ločeno potovanje."
+      "journey_configured": "To potovanje se že spremlja s temi prevozniki. Povratek je ločeno potovanje.",
+      "network_configured": "Celotno omrežje teh družb se že spremlja."
     }
   },
   "options": {
@@ -149,14 +158,16 @@
           "max_departures": "Shranjeni odhodi",
           "api_key": "API ključ (neobvezno)",
           "mobility": "Postaje koles in parkirišča P+R",
-          "alert_sources": "Viri opozoril"
+          "alert_sources": "Viri opozoril",
+          "whole_network": "Preberi celotno omrežje"
         },
         "data_description": {
           "scan_interval": "Vsa postajališča omrežja se posodobijo z eno zahtevo, v najkrajšem intervalu njegovih postajališč.",
           "max_departures": "Število prihodnjih odhodov v atributih senzorja postajališča, ki jih prikazuje kartica.",
           "api_key": "Pustite prazno za uporabo API-ja odprtih podatkov brez ključa (izpraznjeno polje odstrani ključ).",
           "mobility": "Spremljano s postajališčem: kolesa in prosta stojala, prosta mesta. Najbližja najprej; vsako ima senzor in je prikazano na kartici.",
-          "alert_sources": "Od kod prihajajo opozorila te postaje. Omrežje: opozorila samega omrežja (privzeto). Če ne izberete ničesar, opozoril ni. Vsak drug vir nato zahteva svoje nastavitve."
+          "alert_sources": "Od kod prihajajo opozorila te postaje. Omrežje: opozorila samega omrežja (privzeto). Če ne izberete ničesar, opozoril ni. Vsak drug vir nato zahteva svoje nastavitve.",
+          "whole_network": "Prebere vse postaje omrežja, ne le spremljanih: ena stran na vsaki 2 sekundi, v ozadju. Pri velikem omrežju, kot je JR East, lahko to traja ure. Samo za družbe, ki se berejo z njihovih strani z voznimi redi."
         },
         "sections": {
           "pause": {
@@ -208,6 +219,30 @@
           "max_departures": "Število prihodnjih potovanj v atributih senzorja.",
           "api_key": "Pustite prazno za uporabo API-ja odprtih podatkov brez ključa (izpraznjeno polje odstrani ključ).",
           "alert_sources": "Od kod prihajajo opozorila te poti. Omrežje: opozorila omrežij, po katerih vozi (privzeto). Če ne izberete ničesar, opozoril ni. Vsak drug vir nato zahteva svoje nastavitve."
+        },
+        "sections": {
+          "pause": {
+            "name": "Premor posodobitev (izbirno)",
+            "data": {
+              "days": "Celi dnevi",
+              "start": "Začetek dnevnega premora",
+              "end": "Konec dnevnega premora",
+              "first": "Od (vključno)",
+              "last": "Do (vključno)"
+            }
+          }
+        }
+      },
+      "network_entry": {
+        "title": "Možnosti omrežja",
+        "data": {
+          "scan_interval": "Interval posodabljanja",
+          "api_key": "API ključ (neobvezno)",
+          "whole_network": "Preberi celotno omrežje"
+        },
+        "data_description": {
+          "api_key": "Pustite prazno za uporabo API-ja odprtih podatkov brez ključa (izpraznjeno polje odstrani ključ).",
+          "whole_network": "Prebere vse postaje omrežja, ne le spremljanih: ena stran na vsaki 2 sekundi, v ozadju. Pri velikem omrežju, kot je JR East, lahko to traja ure. Samo za družbe, ki se berejo z njihovih strani z voznimi redi."
         },
         "sections": {
           "pause": {
@@ -316,6 +351,9 @@
       },
       "journey_arrival": {
         "name": "Prihod"
+      },
+      "network": {
+        "name": "Postaje"
       }
     },
     "binary_sensor": {

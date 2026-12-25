@@ -75,12 +75,20 @@
         "description": "Verfolgen Sie die Abfahrten an einem Bahnhof oder eine Verbindung von einem Bahnhof zu einem anderen mit ihren Umstiegen, auch zwischen Unternehmen.",
         "menu_options": {
           "station": "Abfahrten an einem Bahnhof",
-          "journey": "Eine Verbindung zwischen zwei Bahnhöfen"
+          "journey": "Eine Verbindung zwischen zwei Bahnhöfen",
+          "network_entry": "Ganzes Netz"
         }
       },
       "journey": {
         "title": "Unternehmen der Verbindung",
         "description": "Wählen Sie die Unternehmen, deren Züge die Verbindung nutzen darf, einschließlich Umstiegen zwischen ihnen. Ihre Fahrpläne werden einmal täglich heruntergeladen und in Home Assistant gespeichert. Die mit (API key) markierten ODPT-Betreiber brauchen den kostenlosen ODPT-Schlüssel aus dem ersten Schritt; die GTFS-JP-Netze brauchen keinen. Die U-Bahnen von Fukuoka und Nagoya (Subway open data) funktionieren ohne Schlüssel: Ihre Fahrpläne sind die offenen Daten der beiden Städte (CC BY). Seibu hat keine offenen Daten: Ihr Home Assistant liest die Fahrplanseiten von der offiziellen Website seibu.ekitan.com, eine Seite nach der anderen, für die private Nutzung Ihres Haushalts. Es werden nur die planmäßigen Zeiten angezeigt, ohne Verspätungen. Diese Integration steht in keiner Verbindung zu Seibu. Dasselbe gilt für JR East (timetables.jreast.co.jp), Osaka Metro (kensaku.osakametro.co.jp) und die U-Bahn von Kōbe (kotsu.city.kobe.lg.jp): nur planmäßige Zeiten, Seite für Seite gelesen; die Integration steht zu keinem dieser Unternehmen in Verbindung.",
+        "data": {
+          "companies": "Unternehmen"
+        }
+      },
+      "network_entry": {
+        "title": "Unternehmen des Netzes",
+        "description": "Wählen Sie die Unternehmen, deren ganzes Netz verfolgt werden soll: alle ihre Linien und Bahnhöfe, für die Karte der Züge. Ihre Fahrpläne werden einmal täglich heruntergeladen und in Home Assistant gespeichert. Die mit (API key) markierten ODPT-Betreiber brauchen den kostenlosen ODPT-Schlüssel aus dem ersten Schritt; die GTFS-JP-Netze brauchen keinen. Unternehmen, die aus ihren Fahrplanseiten gelesen werden (Seibu, JR East, Osaka Metro, die U-Bahn von Kobe), lesen ihr ganzes Netz im Hintergrund, eine Seite alle 2 Sekunden: das kann Stunden dauern.",
         "data": {
           "companies": "Unternehmen"
         }
@@ -136,7 +144,8 @@
       "cannot_connect": "Die Daten des Netzes sind nicht erreichbar. Versuchen Sie es später erneut.",
       "no_station": "Das Netz meldet keine Fahrradstation und keinen P+R-Parkplatz.",
       "mobility_configured": "Die Stationen dieses Netzes werden bereits verfolgt: Fügen Sie sie in den Optionen dieses Eintrags hinzu oder entfernen Sie sie.",
-      "journey_configured": "Diese Verbindung wird mit diesen Unternehmen bereits verfolgt. Die Rückfahrt ist eine eigene Verbindung."
+      "journey_configured": "Diese Verbindung wird mit diesen Unternehmen bereits verfolgt. Die Rückfahrt ist eine eigene Verbindung.",
+      "network_configured": "Das ganze Netz dieser Unternehmen wird bereits verfolgt."
     }
   },
   "options": {
@@ -149,14 +158,16 @@
           "max_departures": "Gespeicherte Abfahrten",
           "api_key": "API-Schlüssel (optional)",
           "mobility": "Fahrradstationen und P+R-Parkplätze",
-          "alert_sources": "Alarmquellen"
+          "alert_sources": "Alarmquellen",
+          "whole_network": "Das ganze Netz lesen"
         },
         "data_description": {
           "scan_interval": "Alle Haltestellen des Netzes werden mit einer Anfrage aktualisiert, im kürzesten Intervall seiner Haltestellen.",
           "max_departures": "Anzahl kommender Abfahrten in den Attributen des Haltestellensensors, von der Karte angezeigt.",
           "api_key": "Leer lassen, um die Open-Data-API ohne Schlüssel zu nutzen (ein geleertes Feld entfernt den Schlüssel).",
           "mobility": "Mit der Haltestelle verfolgt: Räder und freie Stellplätze, freie Parkplätze. Die nächsten zuerst; jede erhält einen Sensor und erscheint auf der Karte.",
-          "alert_sources": "Woher die Meldungen dieser Haltestelle kommen. Das Netz: die Meldungen des Netzes selbst (Standard). Ohne Auswahl gibt es keine Meldung. Jede andere Quelle fragt danach nach ihren eigenen Einstellungen."
+          "alert_sources": "Woher die Meldungen dieser Haltestelle kommen. Das Netz: die Meldungen des Netzes selbst (Standard). Ohne Auswahl gibt es keine Meldung. Jede andere Quelle fragt danach nach ihren eigenen Einstellungen.",
+          "whole_network": "Liest alle Bahnhöfe des Netzes, nicht nur die verfolgten: eine Seite alle 2 Sekunden, im Hintergrund. Bei einem großen Netz wie JR East kann das Stunden dauern. Nur für Unternehmen, die aus ihren Fahrplanseiten gelesen werden."
         },
         "sections": {
           "pause": {
@@ -208,6 +219,30 @@
           "max_departures": "Anzahl kommender Verbindungen in den Attributen des Sensors.",
           "api_key": "Leer lassen, um die Open-Data-API ohne Schlüssel zu nutzen (ein geleertes Feld entfernt den Schlüssel).",
           "alert_sources": "Woher die Meldungen dieser Verbindung kommen. Das Netz: die Meldungen der befahrenen Netze (Standard). Ohne Auswahl gibt es keine Meldung. Jede andere Quelle fragt danach nach ihren eigenen Einstellungen."
+        },
+        "sections": {
+          "pause": {
+            "name": "Aktualisierungen pausieren (optional)",
+            "data": {
+              "days": "Ganze Tage",
+              "start": "Tägliche Pause ab",
+              "end": "Tägliche Pause bis",
+              "first": "Von (einschließlich)",
+              "last": "Bis (einschließlich)"
+            }
+          }
+        }
+      },
+      "network_entry": {
+        "title": "Optionen des Netzes",
+        "data": {
+          "scan_interval": "Aktualisierungsintervall",
+          "api_key": "API-Schlüssel (optional)",
+          "whole_network": "Das ganze Netz lesen"
+        },
+        "data_description": {
+          "api_key": "Leer lassen, um die Open-Data-API ohne Schlüssel zu nutzen (ein geleertes Feld entfernt den Schlüssel).",
+          "whole_network": "Liest alle Bahnhöfe des Netzes, nicht nur die verfolgten: eine Seite alle 2 Sekunden, im Hintergrund. Bei einem großen Netz wie JR East kann das Stunden dauern. Nur für Unternehmen, die aus ihren Fahrplanseiten gelesen werden."
         },
         "sections": {
           "pause": {
@@ -316,6 +351,9 @@
       },
       "journey_arrival": {
         "name": "Ankunft"
+      },
+      "network": {
+        "name": "Bahnhöfe"
       }
     },
     "binary_sensor": {
