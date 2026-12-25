@@ -30,9 +30,19 @@
       },
       "world_search": {
         "title": "Najděte svou síť",
-        "description": "Zadejte město, zemi (název nebo kód) nebo název sítě. Zobrazují se sítě z Mobility Database (mobilitydatabase.org), jejichž jízdní řád se stahuje bez klíče; data v reálném čase jsou zahrnuta, pokud je databáze uvádí.",
+        "description": "Zadejte město, zemi (název nebo kód) nebo název sítě, nebo vložte URL souboru GTFS. Zobrazují se sítě z Mobility Database (mobilitydatabase.org), jejichž jízdní řád se stahuje bez klíče; data v reálném čase jsou zahrnuta, pokud je databáze uvádí.",
         "data": {
           "query": "Město nebo síť"
+        }
+      },
+      "world_url": {
+        "title": "Přidat GTFS podle jeho URL",
+        "description": "Síť, která v Mobility Database chybí: URL jejího souboru GTFS (zip), stahovaného bez klíče, a pokud je má, URL jejích kanálů GTFS-RT (protobuf nebo JSON).",
+        "data": {
+          "name": "Název sítě",
+          "gtfs_url": "Jízdní řád GTFS (zip)",
+          "realtime_url": "Aktualizace spojů GTFS-RT (volitelné)",
+          "alerts_url": "Oznámení GTFS-RT (volitelné)"
         }
       },
       "network": {
@@ -132,6 +142,7 @@
       "no_line_selected": "Vyberte alespoň jednu linku.",
       "api_key_required": "Tato síť vyžaduje klíč API.",
       "no_network_found": "Žádná síť s daty v reálném čase neodpovídá tomuto názvu.",
+      "invalid_url": "Zadejte URL, které začíná http:// nebo https://.",
       "no_station_selected": "Vyberte alespoň jednu stanici.",
       "no_company_selected": "Vyberte alespoň jednu společnost.",
       "same_station": "Cílová stanice se musí lišit od výchozí.",

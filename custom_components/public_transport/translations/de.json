@@ -30,9 +30,19 @@
       },
       "world_search": {
         "title": "Netz suchen",
-        "description": "Geben Sie eine Stadt, ein Land (Name oder Code) oder einen Netznamen ein. Angezeigt werden die Netze der Mobility Database (mobilitydatabase.org), deren Fahrplan ohne Schlüssel heruntergeladen werden kann; ihre Echtzeitdaten sind enthalten, wenn die Datenbank sie aufführt.",
+        "description": "Geben Sie eine Stadt, ein Land (Name oder Code) oder einen Netznamen ein, oder fügen Sie die URL einer GTFS-Datei ein. Angezeigt werden die Netze der Mobility Database (mobilitydatabase.org), deren Fahrplan ohne Schlüssel heruntergeladen werden kann; ihre Echtzeitdaten sind enthalten, wenn die Datenbank sie aufführt.",
         "data": {
           "query": "Stadt oder Netz"
+        }
+      },
+      "world_url": {
+        "title": "GTFS über seine URL hinzufügen",
+        "description": "Ein Netz, das in der Mobility Database fehlt: die URL seiner GTFS-ZIP-Datei, ohne Schlüssel heruntergeladen, und, falls vorhanden, die URLs seiner GTFS-RT-Feeds (Protobuf oder JSON).",
+        "data": {
+          "name": "Netzname",
+          "gtfs_url": "GTFS-Fahrplan (ZIP)",
+          "realtime_url": "GTFS-RT-Fahrtaktualisierungen (optional)",
+          "alerts_url": "GTFS-RT-Störungsmeldungen (optional)"
         }
       },
       "network": {
@@ -132,6 +142,7 @@
       "no_line_selected": "Wählen Sie mindestens eine Linie.",
       "api_key_required": "Dieses Netz benötigt einen API-Schlüssel.",
       "no_network_found": "Kein Netz mit Echtzeitdaten passt zu diesem Namen.",
+      "invalid_url": "Geben Sie eine URL ein, die mit http:// oder https:// beginnt.",
       "no_station_selected": "Wählen Sie mindestens eine Station.",
       "no_company_selected": "Wählen Sie mindestens ein Unternehmen.",
       "same_station": "Der Zielbahnhof muss sich vom Abfahrtsbahnhof unterscheiden.",

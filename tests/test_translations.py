@@ -18,6 +18,7 @@ LATIN_IN_CYRILLIC = re.compile(
     r"|Île-de-France Mobilités|login:password"
     r"|Ekispert|NAVITIME|Android|HTTP|RapidAPI|Last notification|package|JR|IP|ID"
     r"|transport\.data\.gouv\.fr|data\.grandlyon\.com|\{\w+\}"
+    r"|GTFS|URL|zip|protobuf|JSON|https?://"
 )
 
 

@@ -30,9 +30,19 @@
       },
       "world_search": {
         "title": "Znajdź swoją sieć",
-        "description": "Wpisz miasto, kraj (nazwę lub kod) lub nazwę sieci. Wyświetlane są sieci z Mobility Database (mobilitydatabase.org), których rozkład jazdy pobiera się bez klucza; dane czasu rzeczywistego są dołączane, gdy baza je podaje.",
+        "description": "Wpisz miasto, kraj (nazwę lub kod) lub nazwę sieci, albo wklej adres URL pliku GTFS. Wyświetlane są sieci z Mobility Database (mobilitydatabase.org), których rozkład jazdy pobiera się bez klucza; dane czasu rzeczywistego są dołączane, gdy baza je podaje.",
         "data": {
           "query": "Miasto lub sieć"
+        }
+      },
+      "world_url": {
+        "title": "Dodaj GTFS według jego adresu URL",
+        "description": "Sieć, której brakuje w Mobility Database: adres URL jej pliku GTFS (zip), pobieranego bez klucza, oraz, jeśli je ma, adresy URL jej kanałów GTFS-RT (protobuf lub JSON).",
+        "data": {
+          "name": "Nazwa sieci",
+          "gtfs_url": "Rozkład jazdy GTFS (zip)",
+          "realtime_url": "Aktualizacje kursów GTFS-RT (opcjonalnie)",
+          "alerts_url": "Komunikaty GTFS-RT (opcjonalnie)"
         }
       },
       "network": {
@@ -132,6 +142,7 @@
       "no_line_selected": "Wybierz co najmniej jedną linię.",
       "api_key_required": "Ta sieć wymaga klucza API.",
       "no_network_found": "Żadna sieć z danymi w czasie rzeczywistym nie pasuje do tej nazwy.",
+      "invalid_url": "Wpisz adres URL zaczynający się od http:// lub https://.",
       "no_station_selected": "Wybierz co najmniej jedną stację.",
       "no_company_selected": "Wybierz co najmniej jednego przewoźnika.",
       "same_station": "Stacja docelowa musi być inna niż stacja początkowa.",

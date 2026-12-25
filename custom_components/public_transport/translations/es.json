@@ -30,9 +30,19 @@
       },
       "world_search": {
         "title": "Buscar su red",
-        "description": "Escriba una ciudad, un país (nombre o código) o el nombre de una red. Se muestran las redes de la Mobility Database (mobilitydatabase.org) cuyos horarios se descargan sin clave; su tiempo real se incluye cuando la base lo lista.",
+        "description": "Escriba una ciudad, un país (nombre o código) o el nombre de una red, o pegue la URL de un archivo GTFS. Se muestran las redes de la Mobility Database (mobilitydatabase.org) cuyos horarios se descargan sin clave; su tiempo real se incluye cuando la base lo lista.",
         "data": {
           "query": "Ciudad o red"
+        }
+      },
+      "world_url": {
+        "title": "Añadir un GTFS por su URL",
+        "description": "Una red que falta en la Mobility Database: la URL de su archivo GTFS (zip), descargable sin clave y, si los tiene, las URL de sus flujos GTFS-RT (protobuf o JSON).",
+        "data": {
+          "name": "Nombre de la red",
+          "gtfs_url": "Horarios GTFS (zip)",
+          "realtime_url": "Tiempo real GTFS-RT de los viajes (opcional)",
+          "alerts_url": "Alertas GTFS-RT (opcional)"
         }
       },
       "network": {
@@ -132,6 +142,7 @@
       "no_line_selected": "Elija al menos una línea.",
       "api_key_required": "Esta red necesita una clave de API.",
       "no_network_found": "Ninguna red con tiempo real coincide con este nombre.",
+      "invalid_url": "Escriba una URL que empiece por http:// o https://.",
       "no_station_selected": "Elija al menos una estación.",
       "no_company_selected": "Elija al menos una compañía.",
       "same_station": "La estación de llegada debe ser distinta de la de salida.",

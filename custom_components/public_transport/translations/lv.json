@@ -30,9 +30,19 @@
       },
       "world_search": {
         "title": "Atrodiet savu tīklu",
-        "description": "Ievadiet pilsētu, valsti (nosaukumu vai kodu) vai tīkla nosaukumu. Tiek rādīti Mobility Database (mobilitydatabase.org) tīkli, kuru kustības grafiku var lejupielādēt bez atslēgas; reāllaika dati ir iekļauti, ja datubāze tos norāda.",
+        "description": "Ievadiet pilsētu, valsti (nosaukumu vai kodu) vai tīkla nosaukumu, vai ielīmējiet GTFS faila URL. Tiek rādīti Mobility Database (mobilitydatabase.org) tīkli, kuru kustības grafiku var lejupielādēt bez atslēgas; reāllaika dati ir iekļauti, ja datubāze tos norāda.",
         "data": {
           "query": "Pilsēta vai tīkls"
+        }
+      },
+      "world_url": {
+        "title": "Pievienot GTFS pēc tā URL",
+        "description": "Tīkls, kura nav Mobility Database: tā GTFS faila (zip) URL, ko lejupielādē bez atslēgas, un, ja tādas ir, tā GTFS-RT plūsmu URL (protobuf vai JSON).",
+        "data": {
+          "name": "Tīkla nosaukums",
+          "gtfs_url": "GTFS kustības saraksts (zip)",
+          "realtime_url": "GTFS-RT reisu atjauninājumi (neobligāti)",
+          "alerts_url": "GTFS-RT paziņojumi (neobligāti)"
         }
       },
       "network": {
@@ -132,6 +142,7 @@
       "no_line_selected": "Izvēlieties vismaz vienu maršrutu.",
       "api_key_required": "Šim tīklam nepieciešama API atslēga.",
       "no_network_found": "Neviens tīkls ar reāllaika datiem neatbilst šim nosaukumam.",
+      "invalid_url": "Ievadiet URL, kas sākas ar http:// vai https://.",
       "no_station_selected": "Izvēlieties vismaz vienu staciju.",
       "no_company_selected": "Izvēlieties vismaz vienu uzņēmumu.",
       "same_station": "Galastacijai jāatšķiras no izbraukšanas stacijas.",

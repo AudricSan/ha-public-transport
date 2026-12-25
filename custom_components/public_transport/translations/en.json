@@ -30,9 +30,19 @@
       },
       "world_search": {
         "title": "Find your network",
-        "description": "Type a city, a country (name or code) or a network name. The networks of the Mobility Database (mobilitydatabase.org) whose timetable downloads with no key are listed; their real time is included when the database lists it.",
+        "description": "Type a city, a country (name or code) or a network name, or paste the URL of a GTFS file. The networks of the Mobility Database (mobilitydatabase.org) whose timetable downloads with no key are listed; their real time is included when the database lists it.",
         "data": {
           "query": "City or network"
+        }
+      },
+      "world_url": {
+        "title": "Add a GTFS by its URL",
+        "description": "A network missing from the Mobility Database: the URL of its GTFS zip, downloaded with no key, and, when it has some, the URLs of its GTFS-RT feeds (protobuf or JSON).",
+        "data": {
+          "name": "Network name",
+          "gtfs_url": "GTFS timetable (zip)",
+          "realtime_url": "GTFS-RT trip updates (optional)",
+          "alerts_url": "GTFS-RT service alerts (optional)"
         }
       },
       "network": {
@@ -132,6 +142,7 @@
       "no_line_selected": "Choose at least one line.",
       "api_key_required": "This network needs an API key.",
       "no_network_found": "No network with real-time data matches this name.",
+      "invalid_url": "Type a URL starting with http:// or https://.",
       "no_station_selected": "Choose at least one station.",
       "no_company_selected": "Choose at least one company.",
       "same_station": "The arrival station must differ from the departure station.",

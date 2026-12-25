@@ -30,9 +30,19 @@
       },
       "world_search": {
         "title": "Poiščite svoje omrežje",
-        "description": "Vnesite mesto, državo (ime ali kodo) ali ime omrežja. Prikazana so omrežja iz Mobility Database (mobilitydatabase.org), katerih vozni red se prenese brez ključa; podatki v realnem času so vključeni, če jih zbirka navaja.",
+        "description": "Vnesite mesto, državo (ime ali kodo) ali ime omrežja, ali prilepite URL datoteke GTFS. Prikazana so omrežja iz Mobility Database (mobilitydatabase.org), katerih vozni red se prenese brez ključa; podatki v realnem času so vključeni, če jih zbirka navaja.",
         "data": {
           "query": "Mesto ali omrežje"
+        }
+      },
+      "world_url": {
+        "title": "Dodaj GTFS prek njegovega URL-ja",
+        "description": "Omrežje, ki manjka v Mobility Database: URL njegove datoteke GTFS (zip), ki se prenese brez ključa, in, če jih ima, URL-ji njegovih virov GTFS-RT (protobuf ali JSON).",
+        "data": {
+          "name": "Ime omrežja",
+          "gtfs_url": "Vozni red GTFS (zip)",
+          "realtime_url": "Posodobitve voženj GTFS-RT (neobvezno)",
+          "alerts_url": "Obvestila GTFS-RT (neobvezno)"
         }
       },
       "network": {
@@ -132,6 +142,7 @@
       "no_line_selected": "Izberite vsaj eno linijo.",
       "api_key_required": "To omrežje zahteva ključ API.",
       "no_network_found": "Nobeno omrežje s podatki v realnem času ne ustreza temu imenu.",
+      "invalid_url": "Vnesite URL, ki se začne z http:// ali https://.",
       "no_station_selected": "Izberite vsaj eno postajo.",
       "no_company_selected": "Izberite vsaj enega prevoznika.",
       "same_station": "Ciljna postaja se mora razlikovati od začetne.",

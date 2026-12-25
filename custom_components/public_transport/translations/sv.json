@@ -30,9 +30,19 @@
       },
       "world_search": {
         "title": "Hitta ditt nät",
-        "description": "Skriv en stad, ett land (namn eller kod) eller ett nätverksnamn. Nätverk i Mobility Database (mobilitydatabase.org) vars tidtabell kan hämtas utan nyckel visas; deras realtidsdata ingår när databasen anger dem.",
+        "description": "Skriv en stad, ett land (namn eller kod) eller ett nätverksnamn, eller klistra in URL:en till en GTFS-fil. Nätverk i Mobility Database (mobilitydatabase.org) vars tidtabell kan hämtas utan nyckel visas; deras realtidsdata ingår när databasen anger dem.",
         "data": {
           "query": "Stad eller nät"
+        }
+      },
+      "world_url": {
+        "title": "Lägg till en GTFS med dess URL",
+        "description": "Ett nätverk som saknas i Mobility Database: URL:en till dess GTFS-zip, som hämtas utan nyckel, och, om det har några, URL:erna till dess GTFS-RT-flöden (protobuf eller JSON).",
+        "data": {
+          "name": "Nätverkets namn",
+          "gtfs_url": "GTFS-tidtabell (zip)",
+          "realtime_url": "GTFS-RT-uppdateringar av turer (valfritt)",
+          "alerts_url": "GTFS-RT-trafikmeddelanden (valfritt)"
         }
       },
       "network": {
@@ -132,6 +142,7 @@
       "no_line_selected": "Välj minst en linje.",
       "api_key_required": "Det här nätet kräver en API-nyckel.",
       "no_network_found": "Inget nät med realtidsdata matchar det här namnet.",
+      "invalid_url": "Skriv en URL som börjar med http:// eller https://.",
       "no_station_selected": "Välj minst en station.",
       "no_company_selected": "Välj minst ett bolag.",
       "same_station": "Ankomststationen måste skilja sig från avgångsstationen.",

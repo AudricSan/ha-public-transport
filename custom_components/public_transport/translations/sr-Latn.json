@@ -30,9 +30,19 @@
       },
       "world_search": {
         "title": "Pronađite svoju mrežu",
-        "description": "Unesite grad, državu (naziv ili kod) ili naziv mreže. Prikazane su mreže iz Mobility Database (mobilitydatabase.org) čiji se vozni red preuzima bez ključa; podaci u realnom vremenu su uključeni kada ih baza navodi.",
+        "description": "Unesite grad, državu (naziv ili kod) ili naziv mreže, ili nalepite URL GTFS datoteke. Prikazane su mreže iz Mobility Database (mobilitydatabase.org) čiji se vozni red preuzima bez ključa; podaci u realnom vremenu su uključeni kada ih baza navodi.",
         "data": {
           "query": "Grad ili mreža"
+        }
+      },
+      "world_url": {
+        "title": "Dodaj GTFS preko njegovog URL-a",
+        "description": "Mreža koja nedostaje u Mobility Database: URL njene GTFS datoteke (zip), koja se preuzima bez ključa, i, ako ih ima, URL-ovi njenih GTFS-RT tokova (protobuf ili JSON).",
+        "data": {
+          "name": "Naziv mreže",
+          "gtfs_url": "GTFS vozni red (zip)",
+          "realtime_url": "GTFS-RT ažuriranja vožnji (opciono)",
+          "alerts_url": "GTFS-RT obaveštenja (opciono)"
         }
       },
       "network": {
@@ -132,6 +142,7 @@
       "no_line_selected": "Izaberite bar jednu liniju.",
       "api_key_required": "Ova mreža traži API ključ.",
       "no_network_found": "Nijedna mreža sa podacima u realnom vremenu ne odgovara ovom nazivu.",
+      "invalid_url": "Unesite URL koji počinje sa http:// ili https://.",
       "no_station_selected": "Izaberite bar jednu stanicu.",
       "no_company_selected": "Izaberite bar jednog prevoznika.",
       "same_station": "Odredišna stanica mora da se razlikuje od polazne.",

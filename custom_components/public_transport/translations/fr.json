@@ -30,9 +30,19 @@
       },
       "world_search": {
         "title": "Trouver votre réseau",
-        "description": "Tapez une ville, un pays (nom ou code) ou un nom de réseau. Les réseaux de la Mobility Database (mobilitydatabase.org) dont les horaires se téléchargent sans clé sont proposés ; leur temps réel est inclus quand la base le référence.",
+        "description": "Tapez une ville, un pays (nom ou code) ou un nom de réseau, ou collez l'URL d'un fichier GTFS. Les réseaux de la Mobility Database (mobilitydatabase.org) dont les horaires se téléchargent sans clé sont proposés ; leur temps réel est inclus quand la base le référence.",
         "data": {
           "query": "Ville ou réseau"
+        }
+      },
+      "world_url": {
+        "title": "Ajouter un GTFS par son URL",
+        "description": "Un réseau absent de la Mobility Database : l'URL de son fichier GTFS (zip), téléchargeable sans clé, et, s'il en a, les URL de ses flux GTFS-RT (protobuf ou JSON).",
+        "data": {
+          "name": "Nom du réseau",
+          "gtfs_url": "Horaires GTFS (zip)",
+          "realtime_url": "Temps réel GTFS-RT des trajets (facultatif)",
+          "alerts_url": "Alertes GTFS-RT (facultatif)"
         }
       },
       "network": {
@@ -132,6 +142,7 @@
       "no_line_selected": "Choisissez au moins une ligne.",
       "api_key_required": "Ce réseau demande une clé d'API.",
       "no_network_found": "Aucun réseau avec du temps réel ne correspond à ce nom.",
+      "invalid_url": "Saisissez une URL qui commence par http:// ou https://.",
       "no_station_selected": "Choisissez au moins une station.",
       "no_company_selected": "Choisissez au moins une compagnie.",
       "same_station": "La gare d'arrivée doit différer de la gare de départ.",

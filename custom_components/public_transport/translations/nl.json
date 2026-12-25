@@ -30,9 +30,19 @@
       },
       "world_search": {
         "title": "Je net zoeken",
-        "description": "Typ een stad, een land (naam of code) of de naam van een netwerk. De netwerken van de Mobility Database (mobilitydatabase.org) waarvan de dienstregeling zonder sleutel te downloaden is, worden getoond; hun realtime gegevens zijn inbegrepen als de database ze vermeldt.",
+        "description": "Typ een stad, een land (naam of code) of de naam van een netwerk, of plak de URL van een GTFS-bestand. De netwerken van de Mobility Database (mobilitydatabase.org) waarvan de dienstregeling zonder sleutel te downloaden is, worden getoond; hun realtime gegevens zijn inbegrepen als de database ze vermeldt.",
         "data": {
           "query": "Stad of net"
+        }
+      },
+      "world_url": {
+        "title": "Een GTFS toevoegen via zijn URL",
+        "description": "Een netwerk dat ontbreekt in de Mobility Database: de URL van het GTFS-bestand (zip), zonder sleutel te downloaden, en, als die er zijn, de URL's van de GTFS-RT-feeds (protobuf of JSON).",
+        "data": {
+          "name": "Netwerknaam",
+          "gtfs_url": "GTFS-dienstregeling (zip)",
+          "realtime_url": "GTFS-RT-ritupdates (optioneel)",
+          "alerts_url": "GTFS-RT-storingsmeldingen (optioneel)"
         }
       },
       "network": {
@@ -132,6 +142,7 @@
       "no_line_selected": "Kies ten minste één lijn.",
       "api_key_required": "Dit net heeft een API-sleutel nodig.",
       "no_network_found": "Geen net met realtime gegevens komt overeen met deze naam.",
+      "invalid_url": "Typ een URL die begint met http:// of https://.",
       "no_station_selected": "Kies minstens één station.",
       "no_company_selected": "Kies minstens één vervoerder.",
       "same_station": "Het aankomststation moet verschillen van het vertrekstation.",

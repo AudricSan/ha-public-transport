@@ -9,6 +9,7 @@ import hashlib
 import json
 from functools import partial
 from typing import Any
+from urllib.parse import urlsplit
 
 import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
@@ -90,6 +91,19 @@ CONF_STATION = "station"
 # Stations listed after a search, at most; and the lines named in the label of one, enough to tell stations apart.
 MAX_STATIONS = 60
 MAX_STATION_LINES = 6
+# The addresses of a GTFS added by its URL.
+_WORLD_URL_FIELDS = ("gtfs_url", "realtime_url", "alerts_url")
+
+
+def _has_http_scheme(text: str) -> bool:
+    return text.lower().startswith(("http://", "https://"))
+
+
+def _is_http_url(text: str) -> bool:
+    """An address in http or https, with a host."""
+    return _has_http_scheme(text) and bool(urlsplit(text).hostname)
+
+
 # Networks listed after a search, at most (the French catalogue has fewer; the world one has thousands).
 MAX_NETWORKS_LISTED = 300
 PASSWORD = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
@@ -283,6 +297,9 @@ class PublicTransportConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             self._network_query = user_input[CONF_QUERY].strip()
+            if step_id == "world_search" and _has_http_scheme(self._network_query):
+                # A network the catalogue does not have: its address is typed, the catalogue is not read.
+                return await self.async_step_world_url()
             cls = PROVIDERS[self._provider_id]
             assert issubclass(cls, GtfsProvider)
             try:
@@ -302,6 +319,43 @@ class PublicTransportConfigFlow(ConfigFlow, domain=DOMAIN):
                     return await self.async_step_network()
         schema = vol.Schema({vol.Required(CONF_QUERY, default=self._network_query): TextSelector()})
         return self.async_show_form(step_id=step_id, data_schema=schema, errors=errors)
+
+    async def async_step_world_url(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """A GTFS (and its GTFS-RT feeds) by its URL: a network the Mobility Database does not list."""
+        errors: dict[str, str] = {}
+        values = user_input or {"gtfs_url": self._network_query}
+        if user_input is not None:
+            urls = {field: str(user_input.get(field) or "").strip() for field in _WORLD_URL_FIELDS}
+            errors = {field: "invalid_url" for field, url in urls.items() if url and not _is_http_url(url)}
+            if not urls["gtfs_url"]:
+                errors["gtfs_url"] = "invalid_url"
+            if not errors:
+                realtime, alerts = urls["realtime_url"], urls["alerts_url"]
+                network = GtfsNetwork(
+                    id="url-" + hashlib.sha1(urls["gtfs_url"].encode()).hexdigest()[:12],
+                    name=str(user_input.get("name") or "").strip() or urlsplit(urls["gtfs_url"]).hostname or "",
+                    area="",
+                    gtfs_url=urls["gtfs_url"],
+                    realtime_urls=(realtime,) if realtime else (),
+                    alerts_urls=(alerts,) if alerts else (),
+                    bikes_urls=(),
+                )
+                self._networks = {network.id: network}
+                return await self.async_step_network({CONF_NETWORK: network.id})
+
+        def suggest(field: str) -> dict[str, str]:
+            return {"suggested_value": str(values.get(field) or "")}
+
+        url_selector = TextSelector(TextSelectorConfig(type=TextSelectorType.URL))
+        schema = vol.Schema(
+            {
+                vol.Optional("name", description=suggest("name")): TextSelector(),
+                vol.Required("gtfs_url", description=suggest("gtfs_url")): url_selector,
+                vol.Optional("realtime_url", description=suggest("realtime_url")): url_selector,
+                vol.Optional("alerts_url", description=suggest("alerts_url")): url_selector,
+            }
+        )
+        return self.async_show_form(step_id="world_url", data_schema=schema, errors=errors)
 
     async def async_step_operator(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """A provider with its own list of networks: pick one, with no search and no request."""

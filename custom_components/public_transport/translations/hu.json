@@ -30,9 +30,19 @@
       },
       "world_search": {
         "title": "Hálózat keresése",
-        "description": "Írjon be egy várost, országot (nevet vagy kódot) vagy hálózatnevet. A Mobility Database (mobilitydatabase.org) azon hálózatai jelennek meg, amelyek menetrendje kulcs nélkül letölthető; a valós idejű adatok is szerepelnek, ha az adatbázis felsorolja őket.",
+        "description": "Írjon be egy várost, országot (nevet vagy kódot) vagy hálózatnevet, vagy illessze be egy GTFS-fájl URL-címét. A Mobility Database (mobilitydatabase.org) azon hálózatai jelennek meg, amelyek menetrendje kulcs nélkül letölthető; a valós idejű adatok is szerepelnek, ha az adatbázis felsorolja őket.",
         "data": {
           "query": "Város vagy hálózat"
+        }
+      },
+      "world_url": {
+        "title": "GTFS hozzáadása URL-címe alapján",
+        "description": "A Mobility Database-ből hiányzó hálózat: GTFS-fájljának (zip) URL-címe, amely kulcs nélkül letölthető, és ha van, a GTFS-RT csatornáinak URL-címei (protobuf vagy JSON).",
+        "data": {
+          "name": "A hálózat neve",
+          "gtfs_url": "GTFS menetrend (zip)",
+          "realtime_url": "GTFS-RT járatfrissítések (nem kötelező)",
+          "alerts_url": "GTFS-RT forgalmi közlemények (nem kötelező)"
         }
       },
       "network": {
@@ -132,6 +142,7 @@
       "no_line_selected": "Válasszon legalább egy vonalat.",
       "api_key_required": "Ehhez a hálózathoz API-kulcs szükséges.",
       "no_network_found": "Egyetlen valós idejű adatokkal rendelkező hálózat sem felel meg ennek a névnek.",
+      "invalid_url": "Adjon meg egy http:// vagy https:// kezdetű URL-t.",
       "no_station_selected": "Válasszon legalább egy állomást.",
       "no_company_selected": "Válasszon legalább egy vállalatot.",
       "same_station": "Az érkező állomásnak különböznie kell az induló állomástól.",

@@ -30,9 +30,19 @@
       },
       "world_search": {
         "title": "Găsiți rețeaua",
-        "description": "Introduceți un oraș, o țară (nume sau cod) sau numele unei rețele. Sunt afișate rețelele din Mobility Database (mobilitydatabase.org) ale căror orare se descarcă fără cheie; timpul real este inclus când baza de date îl listează.",
+        "description": "Introduceți un oraș, o țară (nume sau cod) sau numele unei rețele, sau lipiți URL-ul unui fișier GTFS. Sunt afișate rețelele din Mobility Database (mobilitydatabase.org) ale căror orare se descarcă fără cheie; timpul real este inclus când baza de date îl listează.",
         "data": {
           "query": "Oraș sau rețea"
+        }
+      },
+      "world_url": {
+        "title": "Adăugați un GTFS după URL-ul său",
+        "description": "O rețea care lipsește din Mobility Database: URL-ul fișierului său GTFS (zip), descărcat fără cheie, și, dacă are, URL-urile fluxurilor sale GTFS-RT (protobuf sau JSON).",
+        "data": {
+          "name": "Numele rețelei",
+          "gtfs_url": "Orar GTFS (zip)",
+          "realtime_url": "Actualizări GTFS-RT ale curselor (opțional)",
+          "alerts_url": "Alerte GTFS-RT (opțional)"
         }
       },
       "network": {
@@ -132,6 +142,7 @@
       "no_line_selected": "Alegeți cel puțin o linie.",
       "api_key_required": "Această rețea necesită o cheie API.",
       "no_network_found": "Nicio rețea cu date în timp real nu corespunde acestui nume.",
+      "invalid_url": "Introduceți un URL care începe cu http:// sau https://.",
       "no_station_selected": "Alegeți cel puțin o stație.",
       "no_company_selected": "Alegeți cel puțin o companie.",
       "same_station": "Gara de sosire trebuie să difere de cea de plecare.",

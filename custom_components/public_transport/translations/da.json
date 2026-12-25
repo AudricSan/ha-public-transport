@@ -30,9 +30,19 @@
       },
       "world_search": {
         "title": "Find dit net",
-        "description": "Skriv en by, et land (navn eller kode) eller et netværksnavn. Netværk fra Mobility Database (mobilitydatabase.org), hvis køreplan kan hentes uden nøgle, vises; deres realtidsdata er med, når databasen angiver dem.",
+        "description": "Skriv en by, et land (navn eller kode) eller et netværksnavn, eller indsæt URL'en til en GTFS-fil. Netværk fra Mobility Database (mobilitydatabase.org), hvis køreplan kan hentes uden nøgle, vises; deres realtidsdata er med, når databasen angiver dem.",
         "data": {
           "query": "By eller net"
+        }
+      },
+      "world_url": {
+        "title": "Tilføj en GTFS med dens URL",
+        "description": "Et netværk, der mangler i Mobility Database: URL'en til dets GTFS-zip, hentet uden nøgle, og, hvis det har nogen, URL'erne til dets GTFS-RT-feeds (protobuf eller JSON).",
+        "data": {
+          "name": "Netværksnavn",
+          "gtfs_url": "GTFS-køreplan (zip)",
+          "realtime_url": "GTFS-RT-opdateringer af ture (valgfrit)",
+          "alerts_url": "GTFS-RT-driftsmeddelelser (valgfrit)"
         }
       },
       "network": {
@@ -132,6 +142,7 @@
       "no_line_selected": "Vælg mindst én linje.",
       "api_key_required": "Dette net kræver en API-nøgle.",
       "no_network_found": "Intet net med realtidsdata matcher dette navn.",
+      "invalid_url": "Skriv en URL, der begynder med http:// eller https://.",
       "no_station_selected": "Vælg mindst én station.",
       "no_company_selected": "Vælg mindst ét selskab.",
       "same_station": "Ankomststationen skal være forskellig fra afgangsstationen.",

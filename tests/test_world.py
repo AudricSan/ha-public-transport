@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 import json
 
 import aiohttp
 import pytest
 from homeassistant import config_entries
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from custom_components.public_transport.const import DOMAIN
@@ -460,6 +463,108 @@ async def test_flow_searches_the_world_catalogue(hass, aioclient_mock) -> None:
     assert [o["value"] for o in options] == ["mdb-3677", "mdb-1859"]
     # The catalogue was read once for both searches.
     assert len([c for c in aioclient_mock.mock_calls if str(c[1]) == CATALOG_URL]) == 1
+
+
+async def test_flow_a_typed_url_skips_the_catalogue(hass, aioclient_mock) -> None:
+    result = await _start(hass, "world_gtfs")
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"query": "  HTTPS://x.example/g.zip "})
+    assert result["step_id"] == "world_url"
+    schema = result["data_schema"].schema
+    assert {str(k): k.description for k in schema}["gtfs_url"] == {"suggested_value": "HTTPS://x.example/g.zip"}
+    assert [str(k) for k in schema] == ["name", "gtfs_url", "realtime_url", "alerts_url"]
+    # Nothing was downloaded, the catalogue included.
+    assert aioclient_mock.call_count == 0
+
+
+async def test_flow_a_url_must_be_http(hass, aioclient_mock) -> None:
+    result = await _start(hass, "world_gtfs")
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"query": "http://x.example/g.zip"})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {"gtfs_url": "https://x.example/g.zip", "realtime_url": "ftp://x.example/rt", "alerts_url": "x.example/a"},
+    )
+    assert result["step_id"] == "world_url"
+    assert result["errors"] == {"realtime_url": "invalid_url", "alerts_url": "invalid_url"}
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"gtfs_url": "https://"})
+    assert result["errors"] == {"gtfs_url": "invalid_url"}
+    assert aioclient_mock.call_count == 0
+
+
+async def test_flow_adds_a_gtfs_by_its_url_with_no_key(hass, aioclient_mock) -> None:
+    mock_feeds(aioclient_mock)
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"provider": "world_gtfs", "api_key": KEY}
+    )
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"query": data.GTFS_URL})
+    assert result["step_id"] == "world_url"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {"gtfs_url": data.GTFS_URL, "realtime_url": data.RT_URL, "alerts_url": data.ALERTS_URL},
+    )
+    # The same way as a network of the catalogue: the timetable is downloaded behind a progress step.
+    assert result["type"] is FlowResultType.SHOW_PROGRESS
+    assert result["step_id"] == "download"
+    while result["type"] in (FlowResultType.SHOW_PROGRESS, FlowResultType.SHOW_PROGRESS_DONE):
+        await hass.async_block_till_done(wait_background_tasks=True)
+        result = await hass.config_entries.flow.async_configure(result["flow_id"])
+    assert result["step_id"] == "search"
+    assert result["description_placeholders"] == {"network": "example.org"}
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"query": "gare"})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"stop": "tram:G1"})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"lines": ["R1"]})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    network_id = "url-" + hashlib.sha1(data.GTFS_URL.encode()).hexdigest()[:12]
+    network = result["data"]["network"]
+    assert network["id"] == network_id
+    assert result["result"].unique_id == f"world_gtfs:{network_id}_tram:G1"
+    assert result["title"] == "example.org Gare"
+    await hass.async_block_till_done(wait_background_tasks=True)
+    # The key typed at setup went to none of these addresses, in no form.
+    assert aioclient_mock.mock_calls
+    assert not any(KEY in str(call) or "s3cret" in str(call) for call in aioclient_mock.mock_calls)
+    # The network is not in the catalogue: the entry loads and reloads from its own data.
+    entry = result["result"]
+    assert entry.state is ConfigEntryState.LOADED
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    assert entry.state is ConfigEntryState.LOADED
+
+
+def test_a_network_by_its_url_survives_its_saving() -> None:
+    network = GtfsNetwork(
+        id="url-0123456789ab",
+        name="example.org",
+        area="",
+        gtfs_url="https://x.example/g.zip",
+        realtime_urls=("https://x.example/rt",),
+        alerts_urls=(),
+        bikes_urls=(),
+    )
+    assert GtfsNetwork.from_dict(json.loads(json.dumps(network.as_dict()))) == network
+    assert GtfsNetwork.from_dict(network.as_dict()).bikes_urls == ()
+
+
+async def test_no_key_for_a_network_by_its_url(hass, tmp_path) -> None:
+    network = GtfsNetwork(
+        id="url-0123456789ab",
+        name="x",
+        area="",
+        gtfs_url=data.GTFS_URL,
+        realtime_urls=(data.RT_URL,),
+        alerts_urls=(data.ALERTS_URL,),
+        bikes_urls=(),
+    )
+    provider = create_provider(
+        "world_gtfs",
+        async_get_clientsession(hass),
+        KEY,
+        network=network.as_dict(),
+        cache_dir=tmp_path,
+        executor=hass.async_add_executor_job,
+    )
+    for url in (data.GTFS_URL, data.RT_URL, data.ALERTS_URL):
+        assert provider._auth(url, download=False) == ({}, {})
+        assert provider._auth(url, download=True) == ({}, {})
 
 
 async def test_flow_world_catalogue_unreachable(hass, aioclient_mock) -> None:
