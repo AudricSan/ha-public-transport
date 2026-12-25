@@ -20,6 +20,9 @@ subclass that knows its address, its stations and lines, how to read a page and 
 - One request at a time per site, at least `request_interval` seconds apart, whatever the entries. An answer 403 or 429
   stops every reading from the site for a day (longer when `Retry-After` says so), told in the log; nothing works around
   it. A page that cannot be read, or that has changed so that no departure is found, keeps its last version.
+- A zip made on a PC from pages read there (`scripts/build_fallback.py`) can be copied by hand next to the zip as
+  `<slug>.fallback.zip` with its `<slug>.fallback.json`. It is the "fallback zip": used only when the pages read here
+  do not give a timetable (`_load_static_locked`), never written, renamed or deleted by this code.
 """
 
 from __future__ import annotations
@@ -41,7 +44,7 @@ from typing import Any, ClassVar, NamedTuple
 import aiohttp
 
 from .base import Departure, ProviderError, ProviderRateLimitError, Stop
-from .gtfs import _LOCKS, GtfsStatic, _read_json, _write_json
+from .gtfs import _LOCKS, GtfsStatic, _file_version, _is_timetable, _read_json, _write_json
 from .gtfs_build import ROUTE_TRAIN, PageLine, PageStation, PageStop, PageTrip, build_zip
 from .japan import USER_AGENT, JapanProvider
 
@@ -66,6 +69,9 @@ REVISION_GRACE = timedelta(hours=1)
 RETRY_FAILED = 3600
 MAX_FAILURES = 3
 REBUILD_AFTER = timedelta(days=30)
+# With the whole network read, the own zip is kept over the fallback zip while at most this share of the network's
+# pages is missing.
+FALLBACK_MISSING_SHARE = 0.02
 # What the zip is made of changes with this number: bumped whenever the way it is built does.
 BUILD_VERSION = 1
 
@@ -343,6 +349,9 @@ class _Site:
 
 
 _SITES: dict[str, _Site] = {}
+# The fallback zips looked at, by path: the versions of its two files and what was found (its description, or None
+# when it is not usable), so that the log tells a problem once and not at each update.
+_FALLBACKS: dict[Path, tuple[tuple[tuple[float, int], tuple[float, int]], dict[str, Any] | None]] = {}
 # The pages that failed, by store and page: when (clock time).
 _FAILED: dict[tuple[Path, Page], float] = {}
 
@@ -392,11 +401,30 @@ class StationPagesProvider(JapanProvider):
         self._warned_until = 0.0
         # Whether the pages of the whole network are read, besides the needed ones (set by the entries' option).
         self.whole_network = False
+        # Which zip the timetable was read from last (see `timetable_source`), and the fallback's description.
+        self._source = "pages"
+        self._fallback_meta: dict[str, Any] = {}
         self._costs: tuple[frozenset[str], dict[str, int]] = (frozenset(), {})
 
     @property
     def attribution(self) -> str:
         return self.credit or super().attribution
+
+    @property
+    def timetable_source(self) -> str:
+        """Where the timetable in use comes from: `pages` (read here) or `fallback` (the zip made on a PC)."""
+        return self._source
+
+    @property
+    def fallback_details(self) -> dict[str, Any]:
+        """When the fallback zip is in use, when it was made (ISO time) and the newest revision of its pages."""
+        if self._source != "fallback":
+            return {}
+        built = float(self._fallback_meta.get("built") or 0)
+        return {
+            "built": datetime.fromtimestamp(built).isoformat(timespec="minutes") if built else None,
+            "revision": str(self._fallback_meta.get("revision") or ""),
+        }
 
     # ── What the company's subclass says ───────────────────────────────────────────────────────────────────────────
     @abstractmethod
@@ -521,7 +549,13 @@ class StationPagesProvider(JapanProvider):
         """Read the pages the journey or the stations need and that are not read yet (an error when it could not)."""
         path, meta_path = self._paths()
         async with _LOCKS.setdefault(path, asyncio.Lock()):
-            await self._download(path, meta_path, {})
+            try:
+                await self._download(path, meta_path, {})
+            except ProviderError as err:
+                # A fallback zip is a timetable all the same: the journey can be made while the site refuses.
+                if await self._executor(self._fallback) is None:
+                    raise
+                self._warn(err, self._store())
 
     async def _load_static_locked(self, *, refresh: bool) -> GtfsStatic:
         path, meta_path = self._paths()
@@ -529,6 +563,7 @@ class StationPagesProvider(JapanProvider):
         store = self._store()
         await self._executor(store.load)
         now = _wall()
+        problem: ProviderError | None = None
         built = (
             bool(await self._executor(path.exists))
             and meta.get("url") == self.feed.gtfs_url
@@ -544,10 +579,67 @@ class StationPagesProvider(JapanProvider):
             try:
                 await self._download(path, meta_path, meta, renew=refresh)
             except ProviderError as err:
-                if not await self._executor(path.exists):
-                    raise
-                self._warn(err, store)
+                problem = err
+        fallback = await self._executor(self._fallback)
+        own = await self._executor(path.exists)
+        if fallback is not None and not (own and self._complete(store, _wall())):
+            if problem is not None:
+                self._warn(problem, store)
+            self._source, self._fallback_meta = "fallback", fallback
+            return await self._read_static(self._fallback_paths()[0])
+        self._source, self._fallback_meta = "pages", {}
+        if problem is not None:
+            if not own:
+                raise problem
+            self._warn(problem, store)
         return await super()._load_static_locked(refresh=False)
+
+    def _complete(self, store: _Store, now: float) -> bool:
+        """Whether the pages read give the timetable: every needed page is usable and, with the whole network read, at
+        most `FALLBACK_MISSING_SHARE` of the network's pages are not."""
+        usable = store.usable(now)
+        if any(page not in usable for page in self._needed()):
+            return False
+        if self.whole_network:
+            network = self._network_pages(usable)
+            return sum(page not in usable for page in network) <= FALLBACK_MISSING_SHARE * len(network)
+        return True
+
+    def _fallback_paths(self) -> tuple[Path, Path]:
+        """The fallback zip and its description, next to the zip made here."""
+        path = self._paths()[0]
+        return path.with_name(f"{path.stem}.fallback.zip"), path.with_name(f"{path.stem}.fallback.json")
+
+    def _fallback(self) -> dict[str, Any] | None:
+        """The description of the fallback zip when there is a usable one: a GTFS zip made for this feed's address.
+        One that is not is left alone and told once. One built another way (`build_version`) is used all the same, being
+        better than nothing. Blocking: run in the executor; nothing is ever written."""
+        path, meta_path = self._fallback_paths()
+        try:
+            zip_version = _file_version(path)
+        except OSError:
+            return None
+        try:
+            meta_version = _file_version(meta_path)
+        except OSError:
+            meta_version = (0.0, 0)
+        versions = (zip_version, meta_version)
+        known = _FALLBACKS.get(path)
+        if known is not None and known[0] == versions:
+            return known[1]
+        meta = _read_json(meta_path)
+        found: dict[str, Any] | None = meta
+        if meta.get("url") != self.feed.gtfs_url or not _is_timetable(path):
+            _LOGGER.warning(
+                "%s: the fallback zip %s is not a timetable of this network, it is ignored",
+                self.network_name,
+                path.name,
+            )
+            found = None
+        elif meta.get("build", 0) != self.build_version:
+            _LOGGER.debug("%s: the fallback zip was made another way than this version does", self.network_name)
+        _FALLBACKS[path] = (versions, found)
+        return found
 
     def _warn(self, err: ProviderError, store: _Store) -> None:
         """What could not be read, said once while the site is refusing (the log is not for each update)."""
@@ -728,12 +820,16 @@ class StationPagesProvider(JapanProvider):
         return f"{self.network_name}: {self.host} refused the requests, none is sent before {until}"
 
     # ── The zip made from the pages ────────────────────────────────────────────────────────────────────────────────
-    def _write_zip(self, path: Path, store: _Store, now: float) -> None:
-        trips = self.assemble(store.usable(now))
+    def make_zip(self, pages: Mapping[Page, PageData], now: float) -> bytes:
+        """The GTFS zip these pages make, with a calendar from the day of `now` (also what the PC script makes)."""
+        trips = self.assemble(pages)
         day = datetime.fromtimestamp(now).date()
-        data = build_zip(
+        return build_zip(
             self.feed, self.stations, self.lines_for(trips), trips, day, self.extra_holidays, self.route_type
         )
+
+    def _write_zip(self, path: Path, store: _Store, now: float) -> None:
+        data = self.make_zip(store.usable(now), now)
         path.parent.mkdir(parents=True, exist_ok=True)
         partial = path.with_suffix(".part")
         partial.write_bytes(data)

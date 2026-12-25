@@ -697,6 +697,10 @@ class GtfsProvider(Provider):
                 if not exists:
                     raise
                 _LOGGER.warning("Could not refresh the %s timetable, keeping the one on disk", self.network_name)
+        return await self._read_static(path)
+
+    async def _read_static(self, path: Path) -> GtfsStatic:
+        """The parsed timetable of the zip at `path` (kept in memory and on disk for each path)."""
         version = await self._executor(_file_version, path)
         language = self._names_language
         cached = _STATIC.get(path)

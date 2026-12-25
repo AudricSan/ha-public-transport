@@ -198,6 +198,10 @@ class NetworkSensor(NetworkEntity, SensorEntity):
         }
         if (pages := coordinator.pages_progress()) is not None:
             attributes["pages_read"], attributes["pages_total"] = pages
+        if source := getattr(coordinator.provider, "timetable_source", None):
+            attributes["timetable_source"] = source
+            for name, value in getattr(coordinator.provider, "fallback_details", {}).items():
+                attributes[f"fallback_{name}"] = value
         return attributes
 
 

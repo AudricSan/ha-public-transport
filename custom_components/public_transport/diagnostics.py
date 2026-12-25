@@ -80,6 +80,8 @@ def _network_entry(entry: PublicTransportConfigEntry, group: NetworkGroup) -> di
                 "whole_network": bool(getattr(coordinator.provider, "whole_network", False)),
                 "pages_read": progress[0] if progress else None,
                 "pages_total": progress[1] if progress else None,
+                "timetable_source": getattr(coordinator.provider, "timetable_source", None),
+                "fallback": getattr(coordinator.provider, "fallback_details", None) or None,
                 "update_interval": str(coordinator.update_interval),
                 "last_update_success": coordinator.last_update_success,
                 "last_error": str(coordinator.last_error) if coordinator.last_error else None,
